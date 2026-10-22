@@ -52,7 +52,7 @@ namespace ChatAssistant.Content
             if (playerId < 0 || playerId >= Main.player.Length) return 0;
             Player p = Main.player[playerId];
             if (p == null || !p.active) return 0;
-            return p.GetModPlayer<FriendshipPlayer>().Level;
+            return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level; // 角色×世界分桶
         }
 
         public static async Task<string> GetReplyAsync(string sender, string text, string summary, int playerId, bool judge)

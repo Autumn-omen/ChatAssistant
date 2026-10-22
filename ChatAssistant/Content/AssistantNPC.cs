@@ -142,9 +142,17 @@ namespace ChatAssistant.Content
             else if (Main.IsItAHappyWindyDay) pool = ChatWindyDay;
             else if (Main.raining) pool = ChatRain;
             else if (!Main.dayTime) pool = ChatNight;
-            else pool = ChatByLevel[p.GetModPlayer<FriendshipPlayer>().Level];
+            else pool = ChatByLevel[GetCurrentLevel(p)];
 
             return pool[Main.rand.Next(pool.Length)];
+        }
+
+        // 当前角色在当前世界的好感等级：联机客户端读同步副本，单机/host 读世界分桶数据
+        private static int GetCurrentLevel(Player p)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                return p.GetModPlayer<FriendshipPlayer>().ClientLevel;
+            return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level;
         }
 
         // 渔夫同款：对话框按钮提交食物（点「送礼」按钮 → OnChatButtonClicked 收礼）

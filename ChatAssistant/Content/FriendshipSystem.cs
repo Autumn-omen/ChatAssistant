@@ -82,20 +82,21 @@ namespace ChatAssistant.Content
         };
 
         // 加分统一入口：截断 0-100、按事件源发人设提示、进阶发羁绊文本、联机同步副本。
+        // 数据落点：FriendshipWorld 按角色名分桶（角色×世界组合独立）。
         public static void AddFriendship(Player player, int amount, string[] notes)
         {
-            var fp = player.GetModPlayer<FriendshipPlayer>();
-            int before = fp.friendship;
-            int oldLevel = fp.Level;
-            fp.friendship = Math.Min(Max, fp.friendship + amount);
-            int delta = fp.friendship - before;
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            int before = data.friendship;
+            int oldLevel = data.Level;
+            data.friendship = Math.Min(Max, data.friendship + amount);
+            int delta = data.friendship - before;
             if (delta <= 0) return;
 
-            string note = $"{notes[Main.rand.Next(notes.Length)]} 小鲸鱼好感 +{delta}（{fp.friendship}/{Max}，{GetLevelName(fp.Level)}）";
+            string note = $"{notes[Main.rand.Next(notes.Length)]} 小鲸鱼好感 +{delta}（{data.friendship}/{Max}，{GetLevelName(data.Level)}）";
 
             // 进阶：等级提升时追加羁绊文本
-            if (fp.Level > oldLevel)
-                note += $"\n{LevelUpLines[fp.Level]}";
+            if (data.Level > oldLevel)
+                note += $"\n{LevelUpLines[data.Level]}";
 
             if (Main.netMode == NetmodeID.Server)
             {
@@ -105,7 +106,7 @@ namespace ChatAssistant.Content
                 }
                 else
                 {
-                    ChatAssistant.SendFriendshipSync(player.whoAmI, fp.friendship, note);
+                    ChatAssistant.SendFriendshipSync(player.whoAmI, data.friendship, note);
                 }
             }
             else // 单机
@@ -117,46 +118,46 @@ namespace ChatAssistant.Content
         // 每日首次交谈 +1（点开对话框 / 全局聊天得到回应，任一触发，日期去重）
         public static void TryDailyChat(Player player)
         {
-            var fp = player.GetModPlayer<FriendshipPlayer>();
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             int today = Today();
-            if (fp.lastDailyChatDate == today) return;
-            fp.lastDailyChatDate = today;
+            if (data.lastDailyChatDate == today) return;
+            data.lastDailyChatDate = today;
             AddFriendship(player, DailyChatAmount, NotesDailyChat);
         }
 
         // Boss 首杀 +8：FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重
         public static void TryBossReward(Player player, int bossType)
         {
-            var fp = player.GetModPlayer<FriendshipPlayer>();
-            if (!fp.bossRewarded.Add(bossType)) return;
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            if (!data.bossRewarded.Add(bossType)) return;
             AddFriendship(player, BossKillAmount, NotesBoss);
         }
 
         // 首次探索区域 +3：biomeRewarded 集合去重
         public static void TryBiomeReward(Player player, int biomeId)
         {
-            var fp = player.GetModPlayer<FriendshipPlayer>();
-            if (!fp.biomeRewarded.Add(biomeId)) return;
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            if (!data.biomeRewarded.Add(biomeId)) return;
             AddFriendship(player, BiomeAmount, NotesBiome);
         }
 
-        // 送礼（渔夫同款机制）：点开对话框时自动收下背包/手持中的食物，无需额外操作。
+        // 送礼（渔夫同款机制）：点「送礼」按钮收下背包/手持中的食物。
         // 只收食物，按 buff 档位 +1/+2/+3，每日上限 MaxGiftsPerDay。
         // 返回送礼台词（成功/上限）；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
         public static string? TryGift(Player player)
         {
-            var fp = player.GetModPlayer<FriendshipPlayer>();
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             int today = Today();
-            if (fp.lastGiftDate != today)
+            if (data.lastGiftDate != today)
             {
-                fp.giftsToday = 0;
-                fp.lastGiftDate = today;
+                data.giftsToday = 0;
+                data.lastGiftDate = today;
             }
 
             Item? food = FindFood(player);
             if (food == null) return null;
 
-            if (fp.giftsToday >= MaxGiftsPerDay)
+            if (data.giftsToday >= MaxGiftsPerDay)
                 return "今天已经吃得饱饱的啦～再送也不收啦！";
 
             int amount = food.buffType switch
@@ -169,7 +170,7 @@ namespace ChatAssistant.Content
             food.stack--;
             if (food.stack <= 0) food.TurnToAir();
 
-            fp.giftsToday++;
+            data.giftsToday++;
             AddFriendship(player, amount, NotesGift);
             return "哇，是吃的！谢谢啦～";
         }

@@ -148,7 +148,7 @@ namespace ChatAssistant
                     if (line != null) SendReply(whoAmI, line);
                     break;
                 case FriendshipSystem.EventRequestSync:
-                    SendFriendshipSync(whoAmI, player.GetModPlayer<FriendshipPlayer>().friendship, "");
+                    SendFriendshipSync(whoAmI, ModContent.GetInstance<FriendshipWorld>().GetData(player.name).friendship, "");
                     break;
             }
         }

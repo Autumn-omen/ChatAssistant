@@ -224,3 +224,11 @@
 ### 迭代 2（用户反馈）
 1. **送礼改对话框按钮提交（渔夫任务按钮同款）**：`SetChatButtons` 加「送礼」按钮，点按钮才收（不再点开对话框自动收）；没食物时回「你好像没有带吃的来哦……」
 2. **新增雷暴、大风天台词池**（各 3 句）。API 确认过程：WebFetch/镜像全不通 → 本地反编译 tModLoader.dll（装 ilspycmd 8.2，NuGet 直连）→ 确认 `Main.IsItStorming`（雷暴）与 `Main.IsItAHappyWindyDay`（大风天）；`Main.thunderDistance` 只是雷声音效距离，不可作雷暴判定。优先级：血月 > 日食 > 雷暴 > 满月 > 大风天 > 下雨 > 夜晚 > 白天等级池
+
+### 迭代 3：好感度改为（角色×世界）组合独立
+- 用户澄清需求：角色和角色独立、角色和世界也独立（不是全体共享的世界绑定）
+- 数据从 `FriendshipPlayer`（角色存档 .plr）迁到 `FriendshipWorld : ModSystem`（世界存档 .twld）内**按角色名分桶**的字典：`Dictionary<角色名, FriendshipData>`——同世界换角色各读各的桶；同角色换世界从 0 起、回原世界数据还在
+- 新增 `FriendshipData : TagSerializable`（数值+标记+序列化）；FriendshipPlayer 精简为客户端辅助（探索会话标记 + 数值同步副本），无存档字段
+- 角色标识：player.name（TML 无现成角色唯一 ID——反射确认 CharacterFileID 不存在、FileMetadata 无 Id、RemoteClient 无角色文件信息；角色名全端同步可用）
+- 触发点接线不变，只是数据落点变；SPEC「按玩家存档防刷」→「按（角色×世界）分桶存档防刷」
+- 旧角色存档里的好感度作废（验证期数据，无损失）
