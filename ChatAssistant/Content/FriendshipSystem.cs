@@ -43,16 +43,59 @@ namespace ChatAssistant.Content
             _ => "挚友",
         };
 
-        // 加分统一入口：截断 0-100、发数值提示（临时显示，验证后按需去掉）、联机同步副本。
-        public static void AddFriendship(Player player, int amount, string reason)
+        // 各事件源的提示文本池（按小鲸鱼人设自由发挥，随机一句；数值部分由 AddFriendship 统一拼接）
+        private static readonly string[] NotesDailyChat =
+        {
+            "今天也来找我说话啦～很开心哦！",
+            "又见面了呢。我、我才没有每天等你来哦！",
+            "今天的你看起来也不错嘛～",
+        };
+
+        private static readonly string[] NotesBoss =
+        {
+            "你居然打败了那么厉害的家伙！好、好厉害……我是说，这种程度对冒险者来说也算正常啦！",
+            "刚才那场战斗我远远看着都紧张死了……你没事真的太好啦。",
+            "连那样的敌人都能打倒，你的冒险又更进一步了呢。",
+        };
+
+        private static readonly string[] NotesBiome =
+        {
+            "你去了新的地方吗？回来的时候给我讲讲嘛～",
+            "听说那里藏着很多秘密呢。你发现了什么的话，要第一个告诉我哦！",
+            "新的冒险地图又点亮了一块呢，真让人期待～",
+        };
+
+        private static readonly string[] NotesGift =
+        {
+            "小鲸鱼收到了你的礼物，非常感谢你！！",
+            "这个闻起来好香！我、我才没有很期待呢……谢谢啦！",
+            "收到你的礼物，感觉一整天都会很开心～我会好好珍惜的！",
+        };
+
+        // 等级提升时的羁绊文本（下标=新等级；0 不会出现，留空位）
+        private static readonly string[] LevelUpLines =
+        {
+            "",
+            "小鲸鱼和你的羁绊更深刻了……嗯，总觉得可以再多相信你一点了呢。",
+            "不知不觉，你已经是小鲸鱼很重要的冒险搭档啦。下次出发，也要平安回来哦。",
+            "能和你相遇，是小鲸鱼来到这个世界最开心的事。……这、这种话我才不会说第二遍啦！",
+        };
+
+        // 加分统一入口：截断 0-100、按事件源发人设提示、进阶发羁绊文本、联机同步副本。
+        public static void AddFriendship(Player player, int amount, string[] notes)
         {
             var fp = player.GetModPlayer<FriendshipPlayer>();
             int before = fp.friendship;
+            int oldLevel = fp.Level;
             fp.friendship = Math.Min(Max, fp.friendship + amount);
             int delta = fp.friendship - before;
             if (delta <= 0) return;
 
-            string note = $"小鲸鱼好感 +{delta}（{fp.friendship}/{Max}，{GetLevelName(fp.Level)}）";
+            string note = $"{notes[Main.rand.Next(notes.Length)]} 小鲸鱼好感 +{delta}（{fp.friendship}/{Max}，{GetLevelName(fp.Level)}）";
+
+            // 进阶：等级提升时追加羁绊文本
+            if (fp.Level > oldLevel)
+                note += $"\n{LevelUpLines[fp.Level]}";
 
             if (Main.netMode == NetmodeID.Server)
             {
@@ -78,7 +121,7 @@ namespace ChatAssistant.Content
             int today = Today();
             if (fp.lastDailyChatDate == today) return;
             fp.lastDailyChatDate = today;
-            AddFriendship(player, DailyChatAmount, "每日聊天");
+            AddFriendship(player, DailyChatAmount, NotesDailyChat);
         }
 
         // Boss 首杀 +8：FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重
@@ -86,7 +129,7 @@ namespace ChatAssistant.Content
         {
             var fp = player.GetModPlayer<FriendshipPlayer>();
             if (!fp.bossRewarded.Add(bossType)) return;
-            AddFriendship(player, BossKillAmount, "首杀 boss");
+            AddFriendship(player, BossKillAmount, NotesBoss);
         }
 
         // 首次探索区域 +3：biomeRewarded 集合去重
@@ -94,11 +137,12 @@ namespace ChatAssistant.Content
         {
             var fp = player.GetModPlayer<FriendshipPlayer>();
             if (!fp.biomeRewarded.Add(biomeId)) return;
-            AddFriendship(player, BiomeAmount, "探索");
+            AddFriendship(player, BiomeAmount, NotesBiome);
         }
 
-        // 送礼：只收食物，按食物 buff 档位 +1/+2/+3，每日上限 MaxGiftsPerDay。
-        // 返回送礼台词（成功/上限）；未送礼（非食物）返回 null。服务器端对远端玩家调用时由调用方 SendReply。
+        // 送礼（渔夫同款机制）：点开对话框时自动收下背包/手持中的食物，无需额外操作。
+        // 只收食物，按 buff 档位 +1/+2/+3，每日上限 MaxGiftsPerDay。
+        // 返回送礼台词（成功/上限）；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
         public static string? TryGift(Player player)
         {
             var fp = player.GetModPlayer<FriendshipPlayer>();
@@ -109,25 +153,39 @@ namespace ChatAssistant.Content
                 fp.lastGiftDate = today;
             }
 
-            var item = player.inventory[player.selectedItem];
-            if (item == null || item.IsAir || !ItemID.Sets.IsFood[item.type]) return null; // 非食物不触发
+            Item? food = FindFood(player);
+            if (food == null) return null;
 
             if (fp.giftsToday >= MaxGiftsPerDay)
                 return "今天已经吃得饱饱的啦～再送也不收啦！";
 
-            int amount = item.buffType switch
+            int amount = food.buffType switch
             {
                 BuffID.WellFed3 => 3, // 高级食物（酒足饭饱）
                 BuffID.WellFed2 => 2, // 中级食物（很满意）
                 _ => 1,               // 初级食物（吃得好）及其他（含饮品）
             };
 
-            item.stack--;
-            if (item.stack <= 0) item.TurnToAir();
+            food.stack--;
+            if (food.stack <= 0) food.TurnToAir();
 
             fp.giftsToday++;
-            AddFriendship(player, amount, "送礼");
-            return "哇，是吃的！谢谢你啦～";
+            AddFriendship(player, amount, NotesGift);
+            return "哇，是吃的！谢谢啦～";
+        }
+
+        // 手持优先，其次主背包第一格食物（渔夫收任务鱼：背包任意位置都算）
+        private static Item? FindFood(Player player)
+        {
+            var held = player.HeldItem;
+            if (held != null && !held.IsAir && ItemID.Sets.IsFood[held.type]) return held;
+
+            for (int i = 0; i < 50; i++)
+            {
+                var it = player.inventory[i];
+                if (it != null && !it.IsAir && ItemID.Sets.IsFood[it.type]) return it;
+            }
+            return null;
         }
     }
 }
