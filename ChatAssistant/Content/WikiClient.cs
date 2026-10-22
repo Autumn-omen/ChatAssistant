@@ -7,7 +7,7 @@ using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
 {
-    // MediaWiki API 客户端（默认 terraria.wiki.gg）：按需检索游戏知识。
+    // MediaWiki API 客户端（默认 terraria.wiki.gg/zh 中文 wiki）：按需检索游戏知识。
     // 与 DeepSeekClient 同构：HttpClient.Timeout 无限 + 每次请求独立 CTS 超时。
     // 失败/无结果统一返回 null（记日志），不抛异常——调用方按「没查到资料」兜底。
     public sealed class WikiClient : IDisposable

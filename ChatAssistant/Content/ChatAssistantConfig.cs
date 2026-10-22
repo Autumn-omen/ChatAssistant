@@ -33,8 +33,8 @@ namespace ChatAssistant.Content
         [DefaultValue(true)]
         public bool EnableWiki = true;
 
-        [DefaultValue("https://terraria.wiki.gg/api.php")]
-        public string WikiBaseUrl = "https://terraria.wiki.gg/api.php";
+        [DefaultValue("https://terraria.wiki.gg/zh/api.php")]
+        public string WikiBaseUrl = "https://terraria.wiki.gg/zh/api.php";
 
         public string GetEffectiveApiKey()
         {

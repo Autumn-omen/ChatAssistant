@@ -149,3 +149,9 @@
 ### 验证
 - `dotnet build` 0 警告 0 错误 ✅
 - 游戏内人眼验证待做：问「泰拉之刃怎么获得」触发检索（verbose 日志可见 `[Wiki] 命中`）；闲聊/游戏状态问题不触发；关 EnableWiki 行为如旧
+
+### 修正：检索源切中文 wiki（terraria.wiki.gg/zh）
+- 用户指出中文 wiki 是 `terraria.wiki.gg/zh/` → 实测：zh 端点 + 中文搜索词命中「泰拉之刃」条目、extract 返回纯中文引言；英文端点搜中文词基本不可用（只命中粤语页面）
+- 改：WikiBaseUrl 默认值 → `/zh/api.php`；WikiInstruction 搜索词改「中文官方名」；注入模板不再提「照抄英文原文」
+- zh wiki 有重定向（「泰拉之刃」→「泰拉刃」正名），代码已带 `redirects=1` 自动跟上
+- ⚠️ 若游戏里已保存过旧默认配置（ModConfigs 的 WikiBaseUrl 已落盘英文端点），需在游戏内手动改回中文端点，或删除 ModConfigs/ChatAssistant_ChatAssistantConfig.json 重置
