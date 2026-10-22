@@ -128,3 +128,24 @@
 
 ### 遗留（待补充素材）
 - 需一张**比例一致的 16 帧精灵表**（一张图、角色大小统一、脚底对齐），拿到后直接套用即可
+
+---
+
+## 2026-10-22 · 第八轮：wiki 接入（Lv1 按需检索）—— ⏳ 待游戏内验证
+
+### 做了什么
+- 触发方式定 **[WIKI:] 令牌协议**（用户拍板）：与 [SKIP] 同构——LLM 涉及游戏知识且不确定时输出 `[WIKI:搜索词]`
+- `WikiClient.cs`：MediaWiki API 客户端（与 DeepSeekClient 同构），搜 top1 → 取引言摘要（extracts/exintro/explaintext），失败/无结果返回 null 并记日志；独立 15 秒超时快速失败
+- `ChatService.GetReplyAsync` 编排：第一轮带 WikiInstruction → 检测令牌 → 检索 → 第二轮带 wiki 资料（不再给指令，防循环）→ 中间令牌不记历史 → 第二轮仍输出令牌则兜底话术
+- 配置：EnableWiki（默认开）+ WikiBaseUrl（默认 terraria.wiki.gg/api.php），中英本地化标签
+- SPEC 宪法更新：知识分工加 wiki 兜底；非目标改「不做本地 wiki 索引/预下载」；组件列表加「wiki 检索客户端」
+- **DeepSeekClient 一行未动**（令牌是普通文本，无需 tools 改造——这正是选令牌协议的原因）
+
+### 关键决策与踩坑
+- 弃 function calling：deepseek-chat/deepseek-reasoner 已于 2026-07-24 弃用，V4 模型有 reasoning_content 迁移坑；令牌协议零兼容风险
+- wiki API 实测：`prop=extracts&exintro=1&explaintext=1` 直接返回纯文本引言（如泰拉之刃的武器描述），无需解析 HTML
+- wiki 挂/无结果 → 注入「没查到，凭已有知识回答，不编造」兜底提示，不打断对话
+
+### 验证
+- `dotnet build` 0 警告 0 错误 ✅
+- 游戏内人眼验证待做：问「泰拉之刃怎么获得」触发检索（verbose 日志可见 `[Wiki] 命中`）；闲聊/游戏状态问题不触发；关 EnableWiki 行为如旧

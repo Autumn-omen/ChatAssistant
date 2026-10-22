@@ -26,6 +26,16 @@ Configs: {
 			Label: Enable Verbose Logging
 			Tooltip: ""
 		}
+
+		EnableWiki: {
+			Label: Enable Wiki Search
+			Tooltip: ""
+		}
+
+		WikiBaseUrl: {
+			Label: Wiki Api Base Url
+			Tooltip: ""
+		}
 	}
 }
 

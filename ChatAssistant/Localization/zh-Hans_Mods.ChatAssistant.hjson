@@ -26,6 +26,16 @@ Configs: {
 			Label: 详细日志
 			// Tooltip: ""
 		}
+
+		EnableWiki: {
+			Label: 启用 wiki 检索
+			// Tooltip: ""
+		}
+
+		WikiBaseUrl: {
+			Label: Wiki 接口地址
+			// Tooltip: ""
+		}
 	}
 }
 

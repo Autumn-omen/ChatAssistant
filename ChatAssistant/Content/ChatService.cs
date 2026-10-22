@@ -25,6 +25,19 @@ namespace ChatAssistant.Content
             "- 关于游戏内信息的问题 → 回应。" +
             "- 只是玩家之间无关的闲聊 → 只回复 [SKIP]，不要输出任何其他内容。";
 
+        // wiki 检索指令：涉及游戏知识且不确定/需准确数据时输出 [WIKI:搜索词]，代码检索后把资料再喂回来。
+        private const string WikiInstruction =
+            "游戏知识类问题（物品、怪物、boss、配方、机制等）：如果你不确定或需要准确数据，" +
+            "就只输出一行 [WIKI:搜索词]（搜索词用物品/怪物的英文官方名或简短关键词），代码会检索 wiki 后把资料给你，你再基于资料回答。" +
+            "确定能答的问题和非游戏知识问题直接正常回答，不要滥用 [WIKI]。";
+
+        // wiki 资料注入模板：要求用中文、按人设基于资料回答，不照抄原文。
+        private const string WikiContextPrefix =
+            "关于「{0}」的 wiki 资料（可信）：\n{1}\n（基于以上资料用中文、符合人设、简短地回答，不要照抄英文原文。）";
+
+        private const string WikiMissNote =
+            "关于「{0}」的 wiki 检索没有结果。凭你已有的知识回答，不确定就坦率承认，绝不编造。";
+
         public static async Task<string> GetReplyAsync(string sender, string text, string summary, int playerId, bool judge)
         {
             var client = ChatAssistant.Client;
@@ -39,8 +52,26 @@ namespace ChatAssistant.Content
             string reply;
             try
             {
-                reply = await client.SendChatAsync(system, userMessage, history);
+                // 第一轮：带 wiki 指令（LLM 需要查资料时输出 [WIKI:搜索词]）
+                reply = await client.SendChatAsync(system + "\n" + WikiInstruction, userMessage, history);
                 reply = reply.Trim();
+
+                // 检测到 wiki 令牌 → 检索 → 第二轮带资料（不再给 wiki 指令，防循环）
+                if (TryParseWikiToken(reply, out string query))
+                {
+                    string? wikiText = ChatAssistant.Wiki != null
+                        ? await ChatAssistant.Wiki.QueryAsync(query)
+                        : null;
+                    string wikiContext = wikiText != null
+                        ? string.Format(WikiContextPrefix, query, wikiText)
+                        : string.Format(WikiMissNote, query);
+                    reply = await client.SendChatAsync(system + "\n" + wikiContext, userMessage, history);
+                    reply = reply.Trim();
+
+                    // 防御：第二轮仍输出令牌（极少见）→ 兜底话术，不让玩家看到令牌原文
+                    if (TryParseWikiToken(reply, out _))
+                        reply = "资料检索出问题啦，先按我记得的回答吧～";
+                }
             }
             catch (Exception ex)
             {
@@ -53,6 +84,22 @@ namespace ChatAssistant.Content
 
             SessionManager.Add(playerId, userMessage, reply);
             return reply;
+        }
+
+        // 解析 [WIKI:搜索词] 令牌（与 [SKIP] 同构）；无令牌或词为空返回 false
+        private static bool TryParseWikiToken(string reply, out string query)
+        {
+            query = "";
+            const string prefix = "[WIKI:";
+            if (!reply.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            int start = prefix.Length;
+            int end = reply.IndexOf(']', start);
+            if (end < 0) end = reply.Length;
+
+            query = reply.Substring(start, end - start).Trim();
+            return query.Length > 0;
         }
 
         // 玩家是否正在跟我们的 NPC 对话（用于避免通道①和通道②重复回复）

@@ -30,6 +30,12 @@ namespace ChatAssistant.Content
         [DefaultValue(false)]
         public bool EnableVerboseLogging = false;
 
+        [DefaultValue(true)]
+        public bool EnableWiki = true;
+
+        [DefaultValue("https://terraria.wiki.gg/api.php")]
+        public string WikiBaseUrl = "https://terraria.wiki.gg/api.php";
+
         public string GetEffectiveApiKey()
         {
             if (!string.IsNullOrWhiteSpace(ApiKey)) return ApiKey.Trim();
