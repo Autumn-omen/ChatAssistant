@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
@@ -41,7 +42,14 @@ namespace ChatAssistant.Content
 
         private static async System.Threading.Tasks.Task ReplyAsync(Player p, string text, string summary)
         {
-            // 对话框点名即回，不做「判断接话」
+            // 联机客户端：提问发服务器集中调 LLM（服务端一份 key、按服务器 whoAmI 会话），回复定向回发（见 ChatAssistant.HandlePacket）
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                ChatAssistant.SendQuestion(text);
+                return;
+            }
+
+            // 单机 / host&play：本地直调（就在服务器进程内），对话框点名即回，不做「判断接话」
             string reply = await ChatService.GetReplyAsync(p.name, text, summary, p.whoAmI, judge: false);
 
             ChatService.QueueMainThread(() =>

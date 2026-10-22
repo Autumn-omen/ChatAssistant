@@ -155,3 +155,24 @@
 - 改：WikiBaseUrl 默认值 → `/zh/api.php`；WikiInstruction 搜索词改「中文官方名」；注入模板不再提「照抄英文原文」
 - zh wiki 有重定向（「泰拉之刃」→「泰拉刃」正名），代码已带 `redirects=1` 自动跟上
 - ⚠️ 若游戏里已保存过旧默认配置（ModConfigs 的 WikiBaseUrl 已落盘英文端点），需在游戏内手动改回中文端点，或删除 ModConfigs/ChatAssistant_ChatAssistantConfig.json 重置
+
+---
+
+## 2026-10-22 · 第九轮：联机消息路由（对话框私聊定向回发）—— ⏳ 待联机验证
+
+### 做了什么
+- 通道② 联机改造：客户端提问经 ModPacket 发服务器 → 服务器集中调 LLM → 回复定向回发提问者
+- `ChatAssistant.HandlePacket` + 包协议（byte 类型：0=提问 C→S，1=回复 S→C）+ string 正文
+- 服务器收提问：按包 whoAmI（服务器视角）取玩家 → `GameState.BuildSummary` → `GetReplyAsync(judge:false)` → `Send(toClient)` 定向回发
+- 客户端收回复：回主线程 → 仍在跟小鲸鱼对话才写 npcChatText（防玩家已关框）
+- `DialogBoxHandler`：MultiplayerClient 发提问包；单机/host&play 保持本地直调
+- 通道①、SessionManager 未动（会话按服务器 whoAmI 键，已满足按玩家区分）
+
+### 关键决策与踩坑
+- 联机下 talkNPC 是客户端状态、服务器不可见——但对话框打字不走全局聊天管道、不会发服务器，所以通道① 在服务器端不会双触发，无需跳过逻辑
+- 旧问题：客户端本地调 LLM → 每台机器都得直连 API、历史存本地（客户端 whoAmI 恒 0，易串）→ 统一收口服务器
+- ModPacket 是 TML 标准机制：`Send()` 无参=发服务器；`Send(toClient)`=定向，未自造轮子
+
+### 验证
+- `dotnet build` 0 警告 0 错误 ✅
+- 联机人眼验证待做：host&play + 客户端加入——对话框提问只有提问者看到回复；全局聊天全房广播；两玩家会话互不串
