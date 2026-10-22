@@ -41,7 +41,8 @@ namespace ChatAssistant.Content
 
         private static async System.Threading.Tasks.Task ReplyAsync(Player p, string text, string summary)
         {
-            string reply = await ChatService.GetReplyAsync(p.name, text, summary);
+            // 对话框点名即回，不做「判断接话」
+            string reply = await ChatService.GetReplyAsync(p.name, text, summary, p.whoAmI, judge: false);
 
             ChatService.QueueMainThread(() =>
             {

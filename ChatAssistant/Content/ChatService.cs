@@ -5,27 +5,49 @@ using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
 {
-    // 两个通道共用的 LLM 调用：拼 system prompt + 调 DeepSeek + 统一错误转中文 + 回主线程执行。
+    // 两个通道共用的 LLM 调用：拼 system prompt + 带历史调 DeepSeek + 判断接话 + 统一错误转中文 + 回主线程执行。
     internal static class ChatService
     {
-        private const string SystemPrompt =
-            "你是泰拉瑞亚里的聊天助手 NPC。用简体中文、简短（1-3 句）回复玩家。" +
+        private const string BasePrompt =
+            "你是泰拉瑞亚里的聊天助手 NPC，名字叫「小助手」。用简体中文、简短（1-3 句）回复玩家。" +
             "下面是玩家当前的游戏状态，回答涉及游戏内状态的问题时以它为准。";
 
-        public static async Task<string> GetReplyAsync(string sender, string text, string summary)
+        // 全局通道（judge=true）追加：判断要不要接话。
+        // 不接话只回 [SKIP]，代码检测到就不显示、不记历史；玩家叫名字则强制回应。
+        private const string JudgeInstruction =
+            "你会看到所有玩家的聊天消息。判断是否值得回应：" +
+            "- 玩家明确叫你（提到「小助手」或直接对你提问）→ 必须回应。" +
+            "- 关于游戏内信息的问题 → 回应。" +
+            "- 只是玩家之间无关的闲聊 → 只回复 [SKIP]，不要输出任何其他内容。";
+
+        public static async Task<string> GetReplyAsync(string sender, string text, string summary, int playerId, bool judge)
         {
             var client = ChatAssistant.Client;
             if (client == null) return "[聊天助手错误] 客户端未初始化";
 
+            string system = BasePrompt + "\n" + summary;
+            if (judge) system += "\n" + JudgeInstruction;
+
+            string userMessage = $"{sender} 说：{text}";
+            var history = SessionManager.GetHistory(playerId);
+
+            string reply;
             try
             {
-                string reply = await client.SendChatAsync($"{SystemPrompt}\n{summary}", $"{sender} 说：{text}");
-                return reply.Trim();
+                reply = await client.SendChatAsync(system, userMessage, history);
+                reply = reply.Trim();
             }
             catch (Exception ex)
             {
-                return $"[聊天助手错误] {ex.Message}";
+                return $"[聊天助手错误] {ex.Message}"; // 出错不记历史
             }
+
+            // 判断不接话：返回空串（调用方不广播），且不记历史
+            if (reply.StartsWith("[SKIP]", StringComparison.OrdinalIgnoreCase))
+                return "";
+
+            SessionManager.Add(playerId, userMessage, reply);
+            return reply;
         }
 
         // 玩家是否正在跟我们的 NPC 对话（用于避免通道①和通道②重复回复）

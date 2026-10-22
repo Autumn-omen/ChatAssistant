@@ -9,7 +9,7 @@ using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
 {
-    // 全局聊天通道（通道①）：拦截所有普通聊天 → 取实时状态 → 异步调 DeepSeek → 全房广播回复。
+    // 全局聊天通道（通道①）：拦截所有普通聊天 → 取实时状态 → 带历史调 DeepSeek → 判断接话 → 全房广播回复。
     internal sealed class ChatInterceptor : ILoadable
     {
         private Mod? _mod;
@@ -47,13 +47,17 @@ namespace ChatAssistant.Content
             if (player != null && ChatService.IsTalkingToOurNpc(player)) return;
 
             string summary = player != null ? GameState.BuildSummary(player) : "";
+            int playerId = player != null ? player.whoAmI : clientId;
 
-            _ = ReplyAsync(sender, text, summary);
+            _ = ReplyAsync(sender, text, summary, playerId);
         }
 
-        private async Task ReplyAsync(string sender, string text, string summary)
+        private async Task ReplyAsync(string sender, string text, string summary, int playerId)
         {
-            string reply = await ChatService.GetReplyAsync(sender, text, summary);
+            string reply = await ChatService.GetReplyAsync(sender, text, summary, playerId, judge: true);
+
+            // 判断不接话（空回复）→ 不广播
+            if (string.IsNullOrWhiteSpace(reply)) return;
 
             ChatService.QueueMainThread(() =>
             {
