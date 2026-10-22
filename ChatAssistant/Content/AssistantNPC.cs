@@ -30,15 +30,37 @@ namespace ChatAssistant.Content
             NPC.knockBackResist = 0.5f;
         }
 
-        // 点开对话框时的开场台词（原版 GetChat 机制，不覆写则点开无话）：
-        // 按世界状态分池随机一句，语气走小鲸鱼人设（贪吃/天然呆/傲娇）。
-        private static readonly string[] ChatDefault =
+        // 开场台词按好感度等级分池（文档设计的四等级示例 + 补充），语气走小鲸鱼人设（贪吃/天然呆/傲娇）。
+        private static readonly string[][] ChatByLevel =
         {
-            "先别急嘛～吃饱了再去打怪也不迟呀！",
-            "你来啦～有什么想问的都可以问哦，我好歹当过海底图书馆管理员呢！",
-            "哼，才、才不是特意在这里等你啦～",
-            "要不要听听海里的故事？虽然你多半没兴趣啦～",
-            "饿了吗？我看看围裙口袋里……啊，好像没有吃的啦。",
+            // 初识：礼貌客气、保持距离
+            new[]
+            {
+                "才、才不是特意等你呢……只是饭还没煮好！",
+                "你就是新来的冒险者吗？有什么想问的……快点说啦！",
+                "先说好，我可没有很了解这里哦。……好吧，其实我很了解啦。",
+            },
+            // 熟悉：主动关心、傲娇嘴硬
+            new[]
+            {
+                "你今天看起来很累的样子……要不要先吃点东西？我才不是担心你哦。",
+                "又来啦～今天想聊什么？先说好，故事要收费的哦，开玩笑啦！",
+                "总往危险的地方跑，也要记得回来和我说话哦。",
+            },
+            // 伙伴：开玩笑、真诚提醒
+            new[]
+            {
+                "上次你从地底回来时，盔甲都快散架了。下次去那么危险的地方，记得先准备好药水！",
+                "哟，我的冒险家回来啦～今天也精神满满的样子呢。",
+                "需要帮忙查什么吗？海底图书馆管理员的脑子，不用就浪费啦～",
+            },
+            // 挚友：撒娇、深深关心
+            new[]
+            {
+                "能和你一起走到这里……我很开心。嗯？我、我只是说冒险很有趣啦！",
+                "你来啦～我正想你呢！……才、才不是那种想啦！",
+                "不管去多远的冒险，记得这里永远有人等你回来吃饭哦。",
+            },
         };
 
         private static readonly string[] ChatBloodMoon =
@@ -64,13 +86,40 @@ namespace ChatAssistant.Content
 
         public override string GetChat()
         {
+            Player p = Main.LocalPlayer;
+            if (p == null || !p.active) return "";
+
+            // 每日首次交谈 +1 的触发点之一（另一处是全局聊天回应，见 ChatInterceptor）；
+            // 手持食物则自动送礼（参考原版渔夫收任务鱼：点开对话框即交，无新 UI）。
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventDailyChat, 0);
+                if (IsHoldingFood(p))
+                    ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGift, 0);
+            }
+            else
+            {
+                FriendshipSystem.TryDailyChat(p);
+                if (IsHoldingFood(p))
+                {
+                    string? giftLine = FriendshipSystem.TryGift(p);
+                    if (giftLine != null) return giftLine; // 送礼台词直接作为开场白
+                }
+            }
+
             string[] pool;
             if (Main.bloodMoon) pool = ChatBloodMoon;
             else if (Main.raining) pool = ChatRain;
             else if (!Main.dayTime) pool = ChatNight;
-            else pool = ChatDefault;
+            else pool = ChatByLevel[p.GetModPlayer<FriendshipPlayer>().Level];
 
             return pool[Main.rand.Next(pool.Length)];
+        }
+
+        private static bool IsHoldingFood(Player p)
+        {
+            Item item = p.HeldItem;
+            return item != null && !item.IsAir && ItemID.Sets.IsFood[item.type];
         }
     }
 }

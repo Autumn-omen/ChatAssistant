@@ -38,12 +38,29 @@ namespace ChatAssistant.Content
         private const string WikiMissNote =
             "关于「{0}」的 wiki 检索没有结果。凭你已有的知识回答，不确定就坦率承认，绝不编造。";
 
+        // 好感度等级 → 语气指令（初识生疏 → 挚友亲密），注入 system prompt 让 LLM 回复随亲密度变化。
+        private static readonly string[] LevelPersona =
+        {
+            "你和玩家目前的关系等级是【初识】（好感 0-19）：你们刚认识不久，说话礼貌客气、保持一点距离。",
+            "你和玩家目前的关系等级是【熟悉】（好感 20-49）：已经比较熟，会主动关心、偶尔傲娇嘴硬。",
+            "你和玩家目前的关系等级是【伙伴】（好感 50-79）：很熟的冒险搭档，会开玩笑、真诚提醒危险。",
+            "你和玩家目前的关系等级是【挚友】（好感 80-100）：最亲密，会撒娇、深深关心、偶尔回忆一起冒险的时光。",
+        };
+
+        private static int GetFriendshipLevel(int playerId)
+        {
+            if (playerId < 0 || playerId >= Main.player.Length) return 0;
+            Player p = Main.player[playerId];
+            if (p == null || !p.active) return 0;
+            return p.GetModPlayer<FriendshipPlayer>().Level;
+        }
+
         public static async Task<string> GetReplyAsync(string sender, string text, string summary, int playerId, bool judge)
         {
             var client = ChatAssistant.Client;
             if (client == null) return "[聊天助手错误] 客户端未初始化";
 
-            string system = BasePrompt + "\n" + summary;
+            string system = BasePrompt + "\n" + LevelPersona[GetFriendshipLevel(playerId)] + "\n" + summary;
             if (judge) system += "\n" + JudgeInstruction;
 
             string userMessage = $"{sender} 说：{text}";

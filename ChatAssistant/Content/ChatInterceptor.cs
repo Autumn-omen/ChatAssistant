@@ -59,6 +59,13 @@ namespace ChatAssistant.Content
             // 判断不接话（空回复）→ 不广播
             if (string.IsNullOrWhiteSpace(reply)) return;
 
+            // 全局聊天得到回应 → 记每日交谈（「每日首次交谈 +1」的触发点之一，服务器端执行）
+            if (playerId >= 0 && playerId < Main.player.Length)
+            {
+                Player? speaker = Main.player[playerId];
+                if (speaker != null && speaker.active) FriendshipSystem.TryDailyChat(speaker);
+            }
+
             ChatService.QueueMainThread(() =>
             {
                 string line = $"[小鲸鱼] {reply}";
