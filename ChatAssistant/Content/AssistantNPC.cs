@@ -11,7 +11,7 @@ namespace ChatAssistant.Content
     {
         public override void SetStaticDefaults()
         {
-            // 单帧占位，先不做行走动画（精灵图后续再补）
+            // 单帧静态。行走动画素材比例不一致，暂回退，待拿到一致素材再接入。
             Main.npcFrameCount[Type] = 1;
         }
 
