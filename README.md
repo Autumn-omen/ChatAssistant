@@ -1,4 +1,4 @@
-# ChatAssistant（聊天助手）— 现状快照
+# 哦，鲸鲸（ChatAssistant）— 现状快照
 
 > 项目现在是什么（验证有效后更新）。
 
