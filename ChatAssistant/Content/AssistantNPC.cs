@@ -19,7 +19,7 @@ namespace ChatAssistant.Content
         {
             NPC.townNPC = true;   // 城镇 NPC：住房/日夜/事件行为走原版
             NPC.friendly = true;  // 不攻击玩家
-            NPC.width = 18;
+            NPC.width = 20;
             NPC.height = 40;
             NPC.aiStyle = NPCAIStyleID.Passive; // 原版城镇 NPC AI（游荡/坐下/回家）
             NPC.damage = 0;

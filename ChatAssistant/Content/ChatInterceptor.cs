@@ -61,7 +61,7 @@ namespace ChatAssistant.Content
 
             ChatService.QueueMainThread(() =>
             {
-                string line = $"[小助手] {reply}";
+                string line = $"[小鲸鱼] {reply}";
                 if (Main.netMode == NetmodeID.Server)
                 {
                     ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(line), Color.LightGreen);
