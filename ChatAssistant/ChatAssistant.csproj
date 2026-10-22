@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<Import Project="C:/Users/不诜/Documents/My Games/Terraria/tModLoader/ModSources/tModLoader.targets" />
+	<PropertyGroup>
+		<AssemblyName>ChatAssistant</AssemblyName>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
+</Project>

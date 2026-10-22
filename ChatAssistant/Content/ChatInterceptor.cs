@@ -1,0 +1,72 @@
+using System.Threading.Tasks;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.Chat;
+using Terraria.Chat.Commands;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+
+namespace ChatAssistant.Content
+{
+    // 全局聊天通道（通道①）：拦截所有普通聊天 → 取实时状态 → 异步调 DeepSeek → 全房广播回复。
+    internal sealed class ChatInterceptor : ILoadable
+    {
+        private Mod? _mod;
+
+        public void Load(Mod mod)
+        {
+            _mod = mod;
+            On_SayChatCommand.ProcessIncomingMessage += OnSayMessage;
+        }
+
+        public void Unload()
+        {
+            On_SayChatCommand.ProcessIncomingMessage -= OnSayMessage;
+            _mod = null;
+        }
+
+        private void OnSayMessage(
+            On_SayChatCommand.orig_ProcessIncomingMessage orig,
+            SayChatCommand self,
+            string text,
+            byte clientId)
+        {
+            string sender = clientId < Main.player.Length ? Main.player[clientId].name : "?";
+
+            // 放行原版逻辑（广播/发送）
+            orig(self, text, clientId);
+
+            // 纯客户端不回话，交给服务器（避免每个客户端各回一次）
+            if (Main.netMode == NetmodeID.MultiplayerClient) return;
+
+            // 主线程读取状态并打包，避免异步后续跨线程读 Player
+            Player? player = clientId < Main.player.Length ? Main.player[clientId] : Main.LocalPlayer;
+
+            // 正在跟我们的 NPC 对话时，交给对话框通道（通道②），全局通道不重复回
+            if (player != null && ChatService.IsTalkingToOurNpc(player)) return;
+
+            string summary = player != null ? GameState.BuildSummary(player) : "";
+
+            _ = ReplyAsync(sender, text, summary);
+        }
+
+        private async Task ReplyAsync(string sender, string text, string summary)
+        {
+            string reply = await ChatService.GetReplyAsync(sender, text, summary);
+
+            ChatService.QueueMainThread(() =>
+            {
+                string line = $"[小助手] {reply}";
+                if (Main.netMode == NetmodeID.Server)
+                {
+                    ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(line), Color.LightGreen);
+                }
+                else if (Main.netMode == NetmodeID.SinglePlayer)
+                {
+                    Main.NewText(line, Color.LightGreen);
+                }
+            });
+        }
+    }
+}
