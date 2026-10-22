@@ -108,33 +108,38 @@ namespace ChatAssistant.Content
             "月亮圆圆的，像……像饭团一样。啊，肚子饿了。",
         };
 
+        private static readonly string[] ChatStorm =
+        {
+            "打雷了打雷了！你、你还不快躲起来！",
+            "雷暴天在外面乱跑会被雷劈的哦，我可不想给你收……才、才不是关心你！",
+            "轰隆隆的好吓人……不过躲在屋里听雨声，其实还挺安心的啦。",
+        };
+
+        private static readonly string[] ChatWindyDay =
+        {
+            "今天风好大呀～你的帽子可要戴稳了哦！",
+            "这种大风天最适合放风筝啦！你要不要试试看？",
+            "呼——风吹得裙子都要飞起来啦！我、我才没有慌张呢！",
+        };
+
         public override string GetChat()
         {
             Player p = Main.LocalPlayer;
             if (p == null || !p.active) return "";
 
-            // 每日首次交谈 +1 的触发点之一（另一处是全局聊天回应，见 ChatInterceptor）；
-            // 背包/手持里有食物则自动送礼（渔夫收任务鱼同款机制：点开对话框即交，无新 UI）。
+            // 每日首次交谈 +1 的触发点之一（另一处是全局聊天回应，见 ChatInterceptor）。
+            // 送礼改走对话框「送礼」按钮（渔夫任务按钮同款），见 SetChatButtons/OnChatButtonClicked。
             if (Main.netMode == NetmodeID.MultiplayerClient)
-            {
                 ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventDailyChat, 0);
-                if (HasFood(p))
-                    ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGift, 0);
-            }
             else
-            {
                 FriendshipSystem.TryDailyChat(p);
-                if (HasFood(p))
-                {
-                    string? giftLine = FriendshipSystem.TryGift(p);
-                    if (giftLine != null) return giftLine; // 送礼台词直接作为开场白
-                }
-            }
 
             string[] pool;
             if (Main.bloodMoon) pool = ChatBloodMoon;
             else if (Main.eclipse) pool = ChatEclipse;
+            else if (Main.IsItStorming) pool = ChatStorm;
             else if (!Main.dayTime && Main.moonPhase == 0) pool = ChatFullMoon;
+            else if (Main.IsItAHappyWindyDay) pool = ChatWindyDay;
             else if (Main.raining) pool = ChatRain;
             else if (!Main.dayTime) pool = ChatNight;
             else pool = ChatByLevel[p.GetModPlayer<FriendshipPlayer>().Level];
@@ -142,18 +147,30 @@ namespace ChatAssistant.Content
             return pool[Main.rand.Next(pool.Length)];
         }
 
-        // 渔夫同款：手持或主背包里有食物即触发送礼
-        private static bool HasFood(Player p)
+        // 渔夫同款：对话框按钮提交食物（点「送礼」按钮 → OnChatButtonClicked 收礼）
+        public override void SetChatButtons(ref string button, ref string button2)
         {
-            var held = p.HeldItem;
-            if (held != null && !held.IsAir && ItemID.Sets.IsFood[held.type]) return true;
+            button = "送礼";
+        }
 
-            for (int i = 0; i < 50; i++)
+        public override void OnChatButtonClicked(bool firstButton, ref string shopName)
+        {
+            if (!firstButton) return;
+            Player p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+
+            if (Main.netMode == NetmodeID.MultiplayerClient)
             {
-                var it = p.inventory[i];
-                if (it != null && !it.IsAir && ItemID.Sets.IsFood[it.type]) return true;
+                // 联机客户端：请求服务器收礼，结果经 type 1 回复包写回对话框
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGift, 0);
+                Main.npcChatText = "（把食物递了过去……）";
             }
-            return false;
+            else
+            {
+                // 单机/host&play：本地直接执行，台词写对话框
+                string? line = FriendshipSystem.TryGift(p);
+                Main.npcChatText = line ?? "你好像没有带吃的来哦……下次记得带点嘛～";
+            }
         }
     }
 }
