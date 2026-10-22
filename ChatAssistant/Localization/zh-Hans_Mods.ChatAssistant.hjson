@@ -1,6 +1,6 @@
 Configs: {
 	ChatAssistantConfig: {
-		DisplayName: 聊天助手配置
+		DisplayName: 哦，鲸鲸配置
 
 		BaseEndpoint: {
 			Label: 接口地址
