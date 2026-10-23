@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
@@ -94,7 +95,55 @@ namespace ChatAssistant.Content
             if (HasMiscItem(p, 0) && !done.Contains(FriendshipSystem.MilestonePet)) return FriendshipSystem.MilestonePet;
             if (p.dead && !done.Contains(FriendshipSystem.MilestoneFirstDeath)) return FriendshipSystem.MilestoneFirstDeath;
             if (p.statLifeMax >= 405 && !done.Contains(FriendshipSystem.MilestoneLifeFruit)) return FriendshipSystem.MilestoneLifeFruit;
+            if (p.inventory[53] != null && p.inventory[53].stack >= 1 && !done.Contains(FriendshipSystem.MilestonePlatinum)) return FriendshipSystem.MilestonePlatinum;
+            if (HasItemType(p, ItemID.LifeCrystal) && !done.Contains(FriendshipSystem.MilestoneLifeCrystal)) return FriendshipSystem.MilestoneLifeCrystal;
+            if (HasMagicBook(p) && !done.Contains(FriendshipSystem.MilestoneMagicBook)) return FriendshipSystem.MilestoneMagicBook;
+            if (HasSeafood(p) && !done.Contains(FriendshipSystem.MilestoneSeafood)) return FriendshipSystem.MilestoneSeafood;
+            if (p.ZoneSkyHeight && !done.Contains(FriendshipSystem.MilestoneSpace)) return FriendshipSystem.MilestoneSpace;
+            if (HasItemType(p, ItemID.Zenith) && !done.Contains(FriendshipSystem.MilestoneZenith)) return FriendshipSystem.MilestoneZenith;
             return null;
+        }
+
+        // 主背包是否含指定物品类型
+        private static bool HasItemType(Player p, int itemType)
+        {
+            for (int i = 0; i < 50; i++)
+                if (p.inventory[i] != null && !p.inventory[i].IsAir && p.inventory[i].type == itemType)
+                    return true;
+            return false;
+        }
+
+        private static readonly int[] MagicBooks =
+        {
+            ItemID.WaterBolt, ItemID.BookofSkulls, ItemID.CrystalStorm, ItemID.GoldenShower,
+            ItemID.RazorbladeTyphoon, ItemID.LunarFlareBook, ItemID.MagnetSphere,
+        };
+
+        private static bool HasMagicBook(Player p)
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                var it = p.inventory[i];
+                if (it != null && !it.IsAir && Array.IndexOf(MagicBooks, it.type) >= 0)
+                    return true;
+            }
+            return false;
+        }
+
+        private static readonly int[] Seafood =
+        {
+            ItemID.Shrimp, ItemID.LobsterTail,
+        };
+
+        private static bool HasSeafood(Player p)
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                var it = p.inventory[i];
+                if (it != null && !it.IsAir && Array.IndexOf(Seafood, it.type) >= 0)
+                    return true;
+            }
+            return false;
         }
 
         // miscEquips 槽位是否有物品（0=宠物、3=坐骑、4=钩爪）

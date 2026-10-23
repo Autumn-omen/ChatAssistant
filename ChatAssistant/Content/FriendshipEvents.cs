@@ -16,13 +16,7 @@ namespace ChatAssistant.Content
             {
                 Player p = Main.player[i];
                 if (p == null || !p.active) continue;
-                FriendshipSystem.TryBossReward(p, npc.type);
-
-                // 里程碑（只触发专属台词）：世纪之花 / 月亮领主
-                if (npc.type == NPCID.Plantera)
-                    FriendshipSystem.TryMilestone(p, FriendshipSystem.MilestonePlantera);
-                else if (npc.type == NPCID.MoonLordCore)
-                    FriendshipSystem.TryMilestone(p, FriendshipSystem.MilestoneMoonLord);
+                FriendshipSystem.TryBossReward(p, npc.type); // 各 boss 专属台词 + 好感
             }
         }
     }
