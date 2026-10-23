@@ -11,6 +11,7 @@ namespace ChatAssistant.Content
     public class FriendshipPlayer : ModPlayer
     {
         public HashSet<int> localBiomeSent = new();
+        public HashSet<int> localMilestones = new(); // 会话内已上报的里程碑，防每帧重复发包
         public int clientFriendship;
 
         public int ClientLevel => clientFriendship < 75 ? 0 : clientFriendship < 150 ? 1 : clientFriendship < 225 ? 2 : 3;
@@ -18,6 +19,7 @@ namespace ChatAssistant.Content
         public override void OnEnterWorld()
         {
             localBiomeSent.Clear();
+            localMilestones.Clear();
             if (Main.netMode == NetmodeID.MultiplayerClient)
             {
                 ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventRequestSync, 0);
@@ -30,19 +32,26 @@ namespace ChatAssistant.Content
             Player p = Main.LocalPlayer;
             if (p == null || !p.active) return; // 专用服务器无本地玩家
 
+            // 探索检测
             int biome = DetectBiome(p);
-            if (biome < 0) return;
+            if (biome >= 0)
+            {
+                if (Main.netMode == NetmodeID.MultiplayerClient)
+                {
+                    if (!localBiomeSent.Contains(biome))
+                    {
+                        localBiomeSent.Add(biome);
+                        ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventBiome, biome);
+                    }
+                }
+                else
+                {
+                    FriendshipSystem.TryBiomeReward(p, biome);
+                }
+            }
 
-            if (Main.netMode == NetmodeID.MultiplayerClient)
-            {
-                if (localBiomeSent.Contains(biome)) return;
-                localBiomeSent.Add(biome);
-                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventBiome, biome);
-            }
-            else
-            {
-                FriendshipSystem.TryBiomeReward(p, biome);
-            }
+            // 成长里程碑检测
+            CheckMilestones(p);
         }
 
         private static int DetectBiome(Player p)
@@ -58,6 +67,52 @@ namespace ChatAssistant.Content
             if (p.ZoneHallow) return FriendshipSystem.BiomeHallow;
             if (p.ZoneCorrupt || p.ZoneCrimson) return FriendshipSystem.BiomeEvil;
             return -1;
+        }
+
+        // 成长里程碑：检测首个达成项 → 联机发包 / 单机直接触发（服务器 milestones 权威去重）
+        private void CheckMilestones(Player p)
+        {
+            int? id = DetectMilestone(p);
+            if (id == null) return;
+            localMilestones.Add(id.Value);
+
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventMilestone, id.Value);
+            else
+                FriendshipSystem.TryMilestone(p, id.Value);
+        }
+
+        private int? DetectMilestone(Player p)
+        {
+            var done = localMilestones;
+            if (p.statLifeMax >= 400 && !done.Contains(FriendshipSystem.Milestone400Hp)) return FriendshipSystem.Milestone400Hp;
+            if (p.statLifeMax >= 500 && !done.Contains(FriendshipSystem.Milestone500Hp)) return FriendshipSystem.Milestone500Hp;
+            if (p.statManaMax >= 200 && !done.Contains(FriendshipSystem.Milestone200Mana)) return FriendshipSystem.Milestone200Mana;
+            if (p.wingsLogic > 0 && !done.Contains(FriendshipSystem.MilestoneWings)) return FriendshipSystem.MilestoneWings;
+            if (HasMiscItem(p, 3) && !done.Contains(FriendshipSystem.MilestoneMount)) return FriendshipSystem.MilestoneMount;
+            if (HasMiscItem(p, 4) && !done.Contains(FriendshipSystem.MilestoneHook)) return FriendshipSystem.MilestoneHook;
+            if (HasMiscItem(p, 0) && !done.Contains(FriendshipSystem.MilestonePet)) return FriendshipSystem.MilestonePet;
+            if (p.dead && !done.Contains(FriendshipSystem.MilestoneFirstDeath)) return FriendshipSystem.MilestoneFirstDeath;
+            if (p.statLifeMax >= 405 && !done.Contains(FriendshipSystem.MilestoneLifeFruit)) return FriendshipSystem.MilestoneLifeFruit;
+            return null;
+        }
+
+        // miscEquips 槽位是否有物品（0=宠物、3=坐骑、4=钩爪）
+        private static bool HasMiscItem(Player p, int slot)
+            => p.miscEquips[slot] != null && !p.miscEquips[slot].IsAir;
+
+        // 首次钓到鱼（TML 本地客户端 hook）
+        public override void ModifyCaughtFish(Item fish)
+        {
+            if (localMilestones.Contains(FriendshipSystem.MilestoneFish)) return;
+            localMilestones.Add(FriendshipSystem.MilestoneFish);
+
+            Player p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventMilestone, FriendshipSystem.MilestoneFish);
+            else
+                FriendshipSystem.TryMilestone(p, FriendshipSystem.MilestoneFish);
         }
     }
 }

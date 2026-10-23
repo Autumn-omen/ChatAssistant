@@ -19,6 +19,20 @@ namespace ChatAssistant.Content
         public const int QuestTypePremium = 0; // 委托：高级食物（WellFed2/3）
         public const int QuestTypeAny = 1;     // 委托：任意食物
 
+        // 成长里程碑 id（只触发专属台词，不加好感数值）
+        public const int Milestone400Hp = 0;
+        public const int Milestone500Hp = 1;
+        public const int Milestone200Mana = 2;
+        public const int MilestoneWings = 3;
+        public const int MilestoneMount = 4;
+        public const int MilestoneHook = 5;
+        public const int MilestonePlantera = 6;
+        public const int MilestoneMoonLord = 7;
+        public const int MilestoneFirstDeath = 8;
+        public const int MilestonePet = 9;
+        public const int MilestoneFish = 10;
+        public const int MilestoneLifeFruit = 11;
+
         // 包事件类型（对应 ChatAssistant 的 type 3 包）
         public const byte EventDailyChat = 0;
         public const byte EventBiome = 1;
@@ -26,6 +40,7 @@ namespace ChatAssistant.Content
         public const byte EventRequestSync = 3;
         public const byte EventGuide = 4;           // 冒险指南请求
         public const byte EventShowFriendship = 5;  // 显示当前好感度
+        public const byte EventMilestone = 6;       // 成长里程碑触发
 
         // 探索区域 id
         public const int BiomeSky = 0;        // 太空
@@ -88,6 +103,23 @@ namespace ChatAssistant.Content
             "委托完成！小鲸鱼把高级食材小心地收好了，好感大增～",
             "这些食材的香气……呜，太诱人了！小鲸鱼好感大增！",
             "研究食材可是很严肃的事情！……好吧，其实我开心得尾巴都要摇起来了。",
+        };
+
+        // 成长里程碑专属台词（下标 = 里程碑 id）
+        private static readonly string[] MilestoneNotes =
+        {
+            "你的生命水晶都集齐啦！血条变得好长……这下我可稍微放心一点了哦。",
+            "哇，生命果也吃满了！你的身体现在结实得……我才没有偷偷数呢！",
+            "魔力水晶拉满啦！这下魔法可以尽情……我是说，合理使用啦。",
+            "你长翅膀啦？！……原来是装备呀。不过这下可以飞到很多以前去不了的地方了哦！",
+            "有坐骑了！以后赶路能省好多力气呢。不过可别把它饿着……啊，它吃草还是吃矿石呀？",
+            "钩爪！这下悬崖峭壁都难不倒你了呢。记得多带绳子……啊，有钩爪就不用绳子了啦。",
+            "世纪之花……那个盘踞在丛林深处的大家伙都被你打败了。你越来越可靠了呢。",
+            "月亮领主……那个噩梦一样的古神，竟然被你亲手终结了。能和你一起见证这一刻，我很骄傲哦。",
+            "呜哇！你、你没事吧？！……吓死我了。虽然大家都说冒险者会死掉重生，但我还是不想看到你倒下的样子。",
+            "你召唤了一只小伙伴！它好可爱～不过，最可爱的还是……咳，没什么啦！",
+            "你钓到鱼了！快让我看看是什么品种～唔，这种鱼的研究价值……主要是好不好吃啦！",
+            "这是生命果！只有丛林深处才有的珍贵果实呢。你的生命上限又变长了一点哦。",
         };
 
         // 等级提升时的羁绊文本（下标=新等级；0 不会出现，留空位）
@@ -255,6 +287,14 @@ namespace ChatAssistant.Content
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             SendNote(player, DescribeFriendship(data));
+        }
+
+        // 成长里程碑：首次达成发专属台词（不加数值），milestones 集合去重
+        public static void TryMilestone(Player player, int id)
+        {
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            if (!data.milestones.Add(id)) return;
+            SendNote(player, MilestoneNotes[id]);
         }
 
         // 测试用：聊天输入 /fp 数值 直接增减好感（正数加、负数减，截断 0-Max，提示+同步）

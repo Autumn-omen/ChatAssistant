@@ -22,6 +22,7 @@ namespace ChatAssistant.Content
         public int questType;                      // 委托类型：0=高级食物，1=任意食物
         public int questTarget;                    // 委托目标数量
         public int questProgress;                  // 已交付数量
+        public HashSet<int> milestones = new();    // 已触发的成长里程碑 id
 
         public int Level => friendship < 75 ? 0 : friendship < 150 ? 1 : friendship < 225 ? 2 : 3; // 四档均分 0-300
 
@@ -45,6 +46,7 @@ namespace ChatAssistant.Content
                 ["questType"] = questType,
                 ["questTarget"] = questTarget,
                 ["questProgress"] = questProgress,
+                ["milestones"] = new List<int>(milestones),
             };
         }
 
@@ -62,6 +64,7 @@ namespace ChatAssistant.Content
             d.questType = tag.TryGet("questType", out int qt) ? qt : 0;
             d.questTarget = tag.TryGet("questTarget", out int qtarget) ? qtarget : 0;
             d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;
+            d.milestones = new HashSet<int>(tag.TryGet("milestones", out List<int> ms) ? ms : new List<int>());
             if (tag.TryGet("history", out List<TagCompound> hist))
                 foreach (var t in hist)
                     d.history.Add((t.GetString("r"), t.GetString("c")));

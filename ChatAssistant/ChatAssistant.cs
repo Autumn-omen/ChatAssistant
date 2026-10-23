@@ -153,6 +153,9 @@ namespace ChatAssistant
                 case FriendshipSystem.EventShowFriendship:
                     FriendshipSystem.ShowFriendship(player);
                     break;
+                case FriendshipSystem.EventMilestone:
+                    FriendshipSystem.TryMilestone(player, arg);
+                    break;
                 case FriendshipSystem.EventRequestSync:
                     SendFriendshipSync(whoAmI, ModContent.GetInstance<FriendshipWorld>().GetData(player.name).friendship, "");
                     break;
