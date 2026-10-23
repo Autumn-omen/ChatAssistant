@@ -98,7 +98,10 @@ namespace ChatAssistant.Content
         {
             var parts = new List<string>();
             if (p.HeldItem != null && !p.HeldItem.IsAir)
-                parts.Add($"手持:{p.HeldItem.Name}");
+            {
+                // 附伤害，给 LLM 客观强度信号（判断装备是否远超当前进度）
+                parts.Add(p.HeldItem.damage > 0 ? $"手持:{p.HeldItem.Name}（伤害{p.HeldItem.damage}）" : $"手持:{p.HeldItem.Name}");
+            }
 
             string[] slots = { "头", "身", "腿" };
             for (int i = 0; i < 3 && i < p.armor.Length; i++)
