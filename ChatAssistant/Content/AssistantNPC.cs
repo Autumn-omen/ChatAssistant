@@ -11,8 +11,18 @@ namespace ChatAssistant.Content
     {
         public override void SetStaticDefaults()
         {
-            // 单帧静态。行走动画素材比例不一致，暂回退，待拿到一致素材再接入。
-            Main.npcFrameCount[Type] = 1;
+            // 26 帧：16 行走（帧 0-15）+ 9 坐/聊（帧 16-24，坐下 8 帧 + 第 1 帧补第 9）+ 1 跳跃（帧 25）
+            Main.npcFrameCount[Type] = 26;
+        }
+
+        // 原版 townNPC 已按 16 行走/9 坐姿设置帧（FindFrame 在原版之后被调用）；这里补跳跃帧。
+        public override void FindFrame(int frameHeight)
+        {
+            // 离地（跳跃/受击下落）且非不受重力 → 显示跳跃帧（第 26 帧，索引 25）
+            if (NPC.velocity.Y != 0f && !NPC.noGravity)
+            {
+                NPC.frame.Y = 25 * frameHeight;
+            }
         }
 
         public override void SetDefaults()
@@ -40,6 +50,7 @@ namespace ChatAssistant.Content
                 "你就是新来的冒险者吗？有什么想问的……快点说啦！",
                 "先说好，我可没有很了解这里哦。……好吧，其实我很了解啦。",
                 "嗯……看在你来找我的份上，有什么问题就问吧，就、就今天哦！",
+                "你是来帮忙一起研究的冒险者吗？那、那先说好，我的报酬要用白米饭结算……开玩笑的啦，大概？",
             },
             // 熟悉：主动关心、傲娇嘴硬
             new[]
@@ -48,6 +59,7 @@ namespace ChatAssistant.Content
                 "又来啦～今天想聊什么？先说好，故事要收费的哦，开玩笑啦！",
                 "总往危险的地方跑，也要记得回来和我说话哦。",
                 "今天也平平安安的就好啦，别乱跑到危险的地方去哦。",
+                "今天也要好好吃饭，然后继续冒险哦～",
             },
             // 伙伴：开玩笑、真诚提醒
             new[]
@@ -56,6 +68,7 @@ namespace ChatAssistant.Content
                 "哟，我的冒险家回来啦～今天也精神满满的样子呢。",
                 "需要帮忙查什么吗？海底图书馆管理员的脑子，不用就浪费啦～",
                 "如果有什么难缠的怪物，记得叫上我……我可以帮你出主意哦。",
+                "白米饭可是很重要的！这可是经过严谨研究得出的结论！",
             },
             // 挚友：撒娇、深深关心
             new[]
@@ -64,6 +77,7 @@ namespace ChatAssistant.Content
                 "你来啦～我正想你呢！……才、才不是那种想啦！",
                 "不管去多远的冒险，记得这里永远有人等你回来吃饭哦。",
                 "你回来啦！欢迎回来～今天想先吃饭，还是先聊冒险？",
+                "不管走多远，这里都有人等你回来……还有一碗热腾腾的白米饭哦。",
             },
         };
 
