@@ -15,6 +15,9 @@ namespace ChatAssistant.Content
         public const int BiomeAmount = 3;
         public const int MaxGiftsPerDay = 3;
 
+        public const int QuestTypePremium = 0; // 委托：高级食物（WellFed2/3）
+        public const int QuestTypeAny = 1;     // 委托：任意食物
+
         // 包事件类型（对应 ChatAssistant 的 type 3 包）
         public const byte EventDailyChat = 0;
         public const byte EventBiome = 1;
@@ -128,9 +131,12 @@ namespace ChatAssistant.Content
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             int today = Today();
-            if (data.lastDailyChatDate == today) return;
-            data.lastDailyChatDate = today;
-            AddFriendship(player, DailyChatAmount, NotesDailyChat);
+            if (data.lastDailyChatDate != today)
+            {
+                data.lastDailyChatDate = today;
+                AddFriendship(player, DailyChatAmount, NotesDailyChat);
+            }
+            EnsureQuest(player); // 委托每日刷新（新的一天生成并提醒）
         }
 
         // Boss 首杀 +8：FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重
@@ -150,7 +156,7 @@ namespace ChatAssistant.Content
         }
 
         // 送礼（渔夫同款机制）：点「送礼」按钮收下背包/手持中的食物。
-        // 委托优先：高级食物（WellFed2/WellFed3）先交每日委托；否则普通送礼（按 buff 档位 +1/+2/+3，每日上限）。
+        // 委托优先：按当天委托类型收对应食物；否则普通送礼（按 buff 档位 +1/+2/+3，每日上限）。
         // 返回台词；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
         public static string? TryGift(Player player)
         {
@@ -161,26 +167,22 @@ namespace ChatAssistant.Content
                 data.giftsToday = 0;
                 data.lastGiftDate = today;
             }
-            if (data.questDate != today)
-            {
-                data.questProgress = 0;
-                data.questDate = today;
-            }
+            EnsureQuest(player); // 委托每日刷新（新委托会提醒）
 
-            // 委托优先：高级食物交每日委托
-            Item? premium = FindPremiumFood(player);
-            if (premium != null && data.questProgress < FriendshipData.QuestTarget)
+            // 委托优先：按委托类型收对应食物
+            Item? questFood = data.questType == QuestTypePremium ? FindPremiumFood(player) : FindFood(player);
+            if (questFood != null && data.questProgress < data.questTarget)
             {
-                premium.stack--;
-                if (premium.stack <= 0) premium.TurnToAir();
+                questFood.stack--;
+                if (questFood.stack <= 0) questFood.TurnToAir();
                 data.questProgress++;
 
-                if (data.questProgress >= FriendshipData.QuestTarget)
+                if (data.questProgress >= data.questTarget)
                 {
                     AddFriendship(player, 10, NotesQuestComplete);
-                    return "委托完成啦！这些高级食材够我研究好一阵子了，谢谢你～";
+                    return "委托完成啦！这些食材够我研究好一阵子了，谢谢你～";
                 }
-                return $"哇，这是高级食材！委托进度 {data.questProgress}/{FriendshipData.QuestTarget}，还差一点点哦～";
+                return $"委托进度 {data.questProgress}/{data.questTarget}，还差一点点哦～";
             }
 
             Item? food = FindFood(player);
@@ -202,6 +204,43 @@ namespace ChatAssistant.Content
             data.giftsToday++;
             AddFriendship(player, amount, NotesGift);
             return "哇，是吃的！谢谢啦～";
+        }
+
+        // 每日委托：新的一天随机生成委托类型与数量，并在聊天栏提醒玩家
+        public static void EnsureQuest(Player player)
+        {
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            int today = Today();
+            if (data.questDate == today) return;
+
+            data.questDate = today;
+            data.questProgress = 0;
+            data.questType = Main.rand.Next(2);
+            data.questTarget = data.questType == QuestTypePremium ? Main.rand.Next(2, 4) : Main.rand.Next(3, 6);
+            SendNote(player, DescribeQuest(data));
+        }
+
+        public static string DescribeQuest(FriendshipData data)
+        {
+            string item = data.questType == QuestTypePremium ? "高级食物" : "食物";
+            return $"小鲸鱼今天的委托：带来 {data.questTarget} 个{item}（进度 {data.questProgress}/{data.questTarget}）";
+        }
+
+        // 向该玩家发聊天栏消息（单机直接显示；联机经 SendFriendshipSync 通道同步）
+        private static void SendNote(Player player, string note)
+        {
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            if (Main.netMode == NetmodeID.Server)
+            {
+                if (player == Main.LocalPlayer)
+                    Main.NewText(note, Color.Orange);
+                else
+                    ChatAssistant.SendFriendshipSync(player.whoAmI, data.friendship, note);
+            }
+            else
+            {
+                Main.NewText(note, Color.Orange);
+            }
         }
 
         // 手持优先，其次主背包第一格食物（渔夫收任务鱼：背包任意位置都算）

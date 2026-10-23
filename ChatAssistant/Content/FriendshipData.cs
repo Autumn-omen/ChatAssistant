@@ -10,8 +10,6 @@ namespace ChatAssistant.Content
     {
         public static readonly Func<TagCompound, FriendshipData> DESERIALIZER = Load;
 
-        public const int QuestTarget = 2; // 每日委托需交付的高级食物数量
-
         public int friendship;                     // 0-100
         public int lastDailyChatDate;              // yyyyMMdd，每日聊天防刷
         public HashSet<int> bossRewarded = new();  // 已奖励的 boss type
@@ -20,7 +18,9 @@ namespace ChatAssistant.Content
         public int lastGiftDate;                   // yyyyMMdd
         public List<(string role, string content)> history = new(); // 最近 10 轮对话
         public int questDate;                      // 委托日期 yyyyMMdd
-        public int questProgress;                  // 已交付高级食物数
+        public int questType;                      // 委托类型：0=高级食物，1=任意食物
+        public int questTarget;                    // 委托目标数量
+        public int questProgress;                  // 已交付数量
 
         public int Level => friendship <= 19 ? 0 : friendship <= 49 ? 1 : friendship <= 79 ? 2 : 3;
 
@@ -40,6 +40,8 @@ namespace ChatAssistant.Content
                 ["lastGiftDate"] = lastGiftDate,
                 ["history"] = hist,
                 ["questDate"] = questDate,
+                ["questType"] = questType,
+                ["questTarget"] = questTarget,
                 ["questProgress"] = questProgress,
             };
         }
@@ -54,6 +56,8 @@ namespace ChatAssistant.Content
             d.giftsToday = tag.TryGet("giftsToday", out int g) ? g : 0;
             d.lastGiftDate = tag.TryGet("lastGiftDate", out int gd) ? gd : 0;
             d.questDate = tag.TryGet("questDate", out int qd) ? qd : 0;
+            d.questType = tag.TryGet("questType", out int qt) ? qt : 0;
+            d.questTarget = tag.TryGet("questTarget", out int qtarget) ? qtarget : 0;
             d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;
             if (tag.TryGet("history", out List<TagCompound> hist))
                 foreach (var t in hist)
