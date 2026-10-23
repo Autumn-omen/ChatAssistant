@@ -305,3 +305,22 @@
 ### 迭代 4：血肉墙里程碑 + 上限 300 + 档位均分
 - 上限 200→300；四档均分：初识 0-74 / 熟悉 75-149 / 伙伴 150-224 / 挚友 225-300
 - 血肉墙首杀 +30（普通 boss +8 的约 4 倍，体现进入困难模式的重大转折），专属台词 NotesWallOfFlesh
+
+---
+
+## 2026-10-23 · 增量：状态理解细化 + 里程碑系统 + boss 专属台词 —— ⏳ 待游戏内验证
+
+### 状态理解细化
+- 手持武器附伤害值（GameState），给 LLM 客观强度信号
+- BasePrompt 注入「装备-buff 阶段匹配」指引：识别装备远超进度 → 用人设语气吐槽（傲娇/夸张比喻/研究角度 + 软萌语气词），不确定时 [WIKI:] 查证；吐槽示例改为风格描述、不照抄用户原话
+
+### 里程碑系统（成长里程碑，只出专属台词不加数值）
+- 16 个成长里程碑：400血/500血/200魔、翅膀/坐骑/钩爪、首次死亡/宠物/钓鱼/生命果、1铂金币/第一颗生命水晶/第一次送礼/魔法书/海鲜/太空/天顶剑
+- FriendshipData.milestones 持久化去重；检测分散：PostUpdate（状态/背包）、ModifyCaughtFish（钓鱼）、TryGift（第一次送礼）
+- **17 个 boss 各一句专属首杀台词**（GetBossNote switch），双子魔眼归一化只触发一次；世纪之花/月总并入 boss 专属（原成长里程碑移除）
+- 好感度常驻显示（点对话框显示当前值）、蓝色文字（SkyBlue）、/fp 测试指令（正负）
+
+### 关键 API 确认（反射/反编译 tModLoader.dll）
+- NPCID 真名：EaterofWorldsHead / SkeletronHead / Retinazer+Spazmatism / QueenSlimeBoss / HallowBoss / CultistBoss（原猜测名多不存在）
+- ItemID 真名：Zenith=4956、LunarFlareBook、LobsterTail、Shrimp；无单独 Crab/Lobster 食材
+- wingsLogic / miscEquips[0/3/4] / ModifyCaughtFish / statLifeMax(基础值) / IsItStorming / IsItAHappyWindyDay
