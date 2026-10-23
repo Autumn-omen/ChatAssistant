@@ -4,10 +4,13 @@ using Terraria.ModLoader.IO;
 
 namespace ChatAssistant.Content
 {
-    // 一个角色在一个世界里的好感度数据（世界存档里按角色名分桶存储，见 FriendshipWorld）。
+    // 一个角色在一个世界里的数据（世界存档按角色名分桶，见 FriendshipWorld）：
+    // 好感度 + 防刷标记 + 会话历史 + 白米饭委托进度。
     public class FriendshipData : TagSerializable
     {
         public static readonly Func<TagCompound, FriendshipData> DESERIALIZER = Load;
+
+        public const int QuestTarget = 2; // 每日委托需交付的高级食物数量
 
         public int friendship;                     // 0-100
         public int lastDailyChatDate;              // yyyyMMdd，每日聊天防刷
@@ -15,11 +18,18 @@ namespace ChatAssistant.Content
         public HashSet<int> biomeRewarded = new(); // 已奖励的探索区域 id
         public int giftsToday;                     // 当日送礼次数
         public int lastGiftDate;                   // yyyyMMdd
+        public List<(string role, string content)> history = new(); // 最近 10 轮对话
+        public int questDate;                      // 委托日期 yyyyMMdd
+        public int questProgress;                  // 已交付高级食物数
 
         public int Level => friendship <= 19 ? 0 : friendship <= 49 ? 1 : friendship <= 79 ? 2 : 3;
 
         public TagCompound SerializeData()
         {
+            var hist = new List<TagCompound>();
+            foreach (var (role, content) in history)
+                hist.Add(new TagCompound { ["r"] = role, ["c"] = content });
+
             return new TagCompound
             {
                 ["friendship"] = friendship,
@@ -28,6 +38,9 @@ namespace ChatAssistant.Content
                 ["biomeRewarded"] = new List<int>(biomeRewarded),
                 ["giftsToday"] = giftsToday,
                 ["lastGiftDate"] = lastGiftDate,
+                ["history"] = hist,
+                ["questDate"] = questDate,
+                ["questProgress"] = questProgress,
             };
         }
 
@@ -40,6 +53,11 @@ namespace ChatAssistant.Content
             d.biomeRewarded = new HashSet<int>(tag.TryGet("biomeRewarded", out List<int> m) ? m : new List<int>());
             d.giftsToday = tag.TryGet("giftsToday", out int g) ? g : 0;
             d.lastGiftDate = tag.TryGet("lastGiftDate", out int gd) ? gd : 0;
+            d.questDate = tag.TryGet("questDate", out int qd) ? qd : 0;
+            d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;
+            if (tag.TryGet("history", out List<TagCompound> hist))
+                foreach (var t in hist)
+                    d.history.Add((t.GetString("r"), t.GetString("c")));
             return d;
         }
     }

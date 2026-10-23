@@ -189,30 +189,59 @@ namespace ChatAssistant.Content
             return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level;
         }
 
-        // 渔夫同款：对话框按钮提交食物（点「送礼」按钮 → OnChatButtonClicked 收礼）
+        // 两个按钮：「冒险指南」（firstButton）、「送礼」（!firstButton，含委托交付）
         public override void SetChatButtons(ref string button, ref string button2)
         {
-            button = "送礼";
+            button = "冒险指南";
+            button2 = "送礼";
         }
 
         public override void OnChatButtonClicked(bool firstButton, ref string shopName)
         {
-            if (!firstButton) return;
             Player p = Main.LocalPlayer;
             if (p == null || !p.active) return;
 
-            if (Main.netMode == NetmodeID.MultiplayerClient)
+            if (firstButton)
             {
-                // 联机客户端：请求服务器收礼，结果经 type 1 回复包写回对话框
-                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGift, 0);
-                Main.npcChatText = "（把食物递了过去……）";
+                // 冒险指南：调 LLM 生成当前进度建议
+                if (Main.netMode == NetmodeID.MultiplayerClient)
+                {
+                    ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGuide, 0);
+                    Main.npcChatText = "（正在翻阅冒险笔记……）";
+                }
+                else
+                {
+                    _ = GuideAsync(p);
+                }
             }
             else
             {
-                // 单机/host&play：本地直接执行，台词写对话框
-                string? line = FriendshipSystem.TryGift(p);
-                Main.npcChatText = line ?? "你好像没有带吃的来哦……下次记得带点嘛～";
+                // 送礼（含委托交付）
+                if (Main.netMode == NetmodeID.MultiplayerClient)
+                {
+                    ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGift, 0);
+                    Main.npcChatText = "（把食物递了过去……）";
+                }
+                else
+                {
+                    string? line = FriendshipSystem.TryGift(p);
+                    Main.npcChatText = line ?? "你好像没有带吃的来哦……下次记得带点嘛～";
+                }
             }
+        }
+
+        private static async System.Threading.Tasks.Task GuideAsync(Player p)
+        {
+            string summary = GameState.BuildSummary(p);
+            string reply = await ChatService.GetGuideAsync(p.name, summary, p.whoAmI);
+
+            ChatService.QueueMainThread(() =>
+            {
+                if (ChatService.IsTalkingToOurNpc(p))
+                {
+                    Main.npcChatText = reply;
+                }
+            });
         }
     }
 }

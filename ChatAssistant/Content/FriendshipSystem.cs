@@ -20,6 +20,7 @@ namespace ChatAssistant.Content
         public const byte EventBiome = 1;
         public const byte EventGift = 2;
         public const byte EventRequestSync = 3;
+        public const byte EventGuide = 4; // 冒险指南请求
 
         // 探索区域 id
         public const int BiomeSky = 0;        // 太空
@@ -70,6 +71,13 @@ namespace ChatAssistant.Content
             "小鲸鱼收到了你的礼物，非常感谢你！！",
             "这个闻起来好香！我、我才没有很期待呢……谢谢啦！",
             "收到你的礼物，感觉一整天都会很开心～我会好好珍惜的！",
+        };
+
+        private static readonly string[] NotesQuestComplete =
+        {
+            "委托完成！小鲸鱼把高级食材小心地收好了，好感大增～",
+            "这些食材的香气……呜，太诱人了！小鲸鱼好感大增！",
+            "研究食材可是很严肃的事情！……好吧，其实我开心得尾巴都要摇起来了。",
         };
 
         // 等级提升时的羁绊文本（下标=新等级；0 不会出现，留空位）
@@ -142,8 +150,8 @@ namespace ChatAssistant.Content
         }
 
         // 送礼（渔夫同款机制）：点「送礼」按钮收下背包/手持中的食物。
-        // 只收食物，按 buff 档位 +1/+2/+3，每日上限 MaxGiftsPerDay。
-        // 返回送礼台词（成功/上限）；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
+        // 委托优先：高级食物（WellFed2/WellFed3）先交每日委托；否则普通送礼（按 buff 档位 +1/+2/+3，每日上限）。
+        // 返回台词；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
         public static string? TryGift(Player player)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
@@ -152,6 +160,27 @@ namespace ChatAssistant.Content
             {
                 data.giftsToday = 0;
                 data.lastGiftDate = today;
+            }
+            if (data.questDate != today)
+            {
+                data.questProgress = 0;
+                data.questDate = today;
+            }
+
+            // 委托优先：高级食物交每日委托
+            Item? premium = FindPremiumFood(player);
+            if (premium != null && data.questProgress < FriendshipData.QuestTarget)
+            {
+                premium.stack--;
+                if (premium.stack <= 0) premium.TurnToAir();
+                data.questProgress++;
+
+                if (data.questProgress >= FriendshipData.QuestTarget)
+                {
+                    AddFriendship(player, 10, NotesQuestComplete);
+                    return "委托完成啦！这些高级食材够我研究好一阵子了，谢谢你～";
+                }
+                return $"哇，这是高级食材！委托进度 {data.questProgress}/{FriendshipData.QuestTarget}，还差一点点哦～";
             }
 
             Item? food = FindFood(player);
@@ -188,5 +217,22 @@ namespace ChatAssistant.Content
             }
             return null;
         }
+
+        // 高级食物（WellFed2 很满意 / WellFed3 酒足饭饱）：手持优先，其次背包第一格
+        private static Item? FindPremiumFood(Player player)
+        {
+            var held = player.HeldItem;
+            if (held != null && !held.IsAir && IsPremiumFood(held)) return held;
+
+            for (int i = 0; i < 50; i++)
+            {
+                var it = player.inventory[i];
+                if (it != null && !it.IsAir && IsPremiumFood(it)) return it;
+            }
+            return null;
+        }
+
+        private static bool IsPremiumFood(Item item)
+            => ItemID.Sets.IsFood[item.type] && (item.buffType == BuffID.WellFed2 || item.buffType == BuffID.WellFed3);
     }
 }

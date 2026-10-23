@@ -58,6 +58,38 @@ namespace ChatAssistant.Content
             return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level; // 角色×世界分桶
         }
 
+        // 冒险指南：固定「向导」语气，结合玩家状态给进度建议
+        private const string GuideInstruction =
+            "现在你是「冒险指南」：根据下面玩家的游戏状态，用符合小鲸鱼人设的语气，" +
+            "给出 2-3 句当前进度的冒险建议（下一步该做什么、该准备什么、有什么危险），不要剧透过多。";
+
+        public static async Task<string> GetGuideAsync(string name, string summary, int playerId)
+        {
+            var client = ChatAssistant.Client;
+            if (client == null) return "[聊天助手错误] 客户端未初始化";
+
+            string system = BasePrompt + "\n" + LevelPersona[GetFriendshipLevel(playerId)] + "\n" + summary + "\n" + GuideInstruction;
+            string user = $"{name} 请你给点冒险建议";
+            var history = SessionManager.GetHistory(name);
+
+            string reply;
+            try
+            {
+                reply = await client.SendChatAsync(system, user, history);
+                reply = reply.Trim();
+            }
+            catch (Exception ex)
+            {
+                return $"[聊天助手错误] {ex.Message}";
+            }
+
+            if (reply.StartsWith("[SKIP]", StringComparison.OrdinalIgnoreCase))
+                return "";
+
+            SessionManager.Add(name, user, reply);
+            return reply;
+        }
+
         public static async Task<string> GetReplyAsync(string sender, string text, string summary, int playerId, bool judge)
         {
             var client = ChatAssistant.Client;
@@ -67,7 +99,7 @@ namespace ChatAssistant.Content
             if (judge) system += "\n" + JudgeInstruction;
 
             string userMessage = $"{sender} 说：{text}";
-            var history = SessionManager.GetHistory(playerId);
+            var history = SessionManager.GetHistory(sender);
 
             string reply;
             try
@@ -102,7 +134,7 @@ namespace ChatAssistant.Content
             if (reply.StartsWith("[SKIP]", StringComparison.OrdinalIgnoreCase))
                 return "";
 
-            SessionManager.Add(playerId, userMessage, reply);
+            SessionManager.Add(sender, userMessage, reply);
             return reply;
         }
 

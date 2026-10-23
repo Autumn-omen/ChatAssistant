@@ -1,35 +1,29 @@
 using System.Collections.Generic;
+using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
 {
-    // 按玩家维护的对话历史（内存，服务端），供 LLM 多轮上下文。
-    // 简单起见不落盘，重启清空；需要持久化再补。
+    // 按角色维护的对话历史（角色×世界分桶持久化，见 FriendshipWorld/FriendshipData）。
+    // 供 LLM 多轮上下文，重启游戏/重进世界后保留。
     public static class SessionManager
     {
         private const int MaxTurns = 10; // 最近 10 轮（每轮 user + assistant 两条）
 
-        private static readonly Dictionary<int, List<(string role, string content)>> Sessions = new();
-
-        public static List<(string role, string content)> GetHistory(int playerId)
+        public static List<(string role, string content)> GetHistory(string playerName)
         {
-            if (!Sessions.TryGetValue(playerId, out var list)) return new();
-            return new List<(string role, string content)>(list); // 拷贝，防外部误改
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(playerName);
+            return new List<(string role, string content)>(data.history);
         }
 
-        public static void Add(int playerId, string user, string assistant)
+        public static void Add(string playerName, string user, string assistant)
         {
-            if (!Sessions.TryGetValue(playerId, out var list))
-            {
-                list = new();
-                Sessions[playerId] = list;
-            }
-
-            list.Add(("user", user));
-            list.Add(("assistant", assistant));
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(playerName);
+            data.history.Add(("user", user));
+            data.history.Add(("assistant", assistant));
 
             int max = MaxTurns * 2;
-            if (list.Count > max)
-                list.RemoveRange(0, list.Count - max);
+            if (data.history.Count > max)
+                data.history.RemoveRange(0, data.history.Count - max);
         }
     }
 }

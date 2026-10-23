@@ -265,3 +265,26 @@
 ### 验证
 - `dotnet build` 0 警告 0 错误 ✅
 - 游戏内人眼验证待做：走路 16 帧动画流畅无忽大忽小/脚离地；坐下有坐姿手势；被击飞显示跳跃帧；LLM 回复符合「旧主新辅」人设
+
+---
+
+## 2026-10-23 · 第十二轮：历史持久化 + 对话菜单 + 白米饭委托 —— ⏳ 待游戏内验证
+
+### 任务 1：历史持久化
+- `FriendshipData` 加 `history` 字段（List<(role, content)>，最多 20 条，存 List<TagCompound>），随世界存档持久化
+- `SessionManager` 改为读写 `FriendshipWorld` 按角色分桶（去掉内存 Dictionary），键从 playerId 改 player.name
+- 收益：重启游戏/重进世界后小鲸鱼记得之前的对话
+
+### 任务 2：对话菜单（冒险指南）
+- `SetChatButtons`：button=「冒险指南」、button2=「送礼」
+- 点「冒险指南」→ 服务器调 LLM（GuideInstruction 固定向导语气 + 玩家状态）→ 进度建议写对话框
+- 新增 `ChatService.GetGuideAsync` + 包事件 `EventGuide`（type 3 加 eventType=4，复用现有路由）
+
+### 任务 3：白米饭主题委托
+- 每日委托：交付 2 个高级食物（WellFed2 很满意 / WellFed3 酒足饭饱，判定 item.buffType）
+- 点「送礼」按钮时委托优先：高级食物先交委托（每次 1 个，交满 2 个 → 好感 +10 + 专属台词）；否则普通送礼
+- 委托进度/日期存 FriendshipData（questDate/questProgress），每日刷新
+
+### 验证
+- `dotnet build` 0 警告 0 错误 ✅
+- 游戏内人眼验证待做：重启后对话记忆保留；「冒险指南」按钮出进度建议；交高级食物完成委托 +10、普通食物走送礼、每日刷新正常

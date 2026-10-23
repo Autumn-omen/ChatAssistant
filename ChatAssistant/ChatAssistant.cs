@@ -147,10 +147,20 @@ namespace ChatAssistant
                     string? line = FriendshipSystem.TryGift(player);
                     if (line != null) SendReply(whoAmI, line);
                     break;
+                case FriendshipSystem.EventGuide:
+                    _ = HandleGuideAsync(player, whoAmI);
+                    break;
                 case FriendshipSystem.EventRequestSync:
                     SendFriendshipSync(whoAmI, ModContent.GetInstance<FriendshipWorld>().GetData(player.name).friendship, "");
                     break;
             }
+        }
+
+        // 冒险指南：服务器调 LLM 生成进度建议，定向回发提问者
+        private static async System.Threading.Tasks.Task HandleGuideAsync(Player player, int whoAmI)
+        {
+            string guide = await ChatService.GetGuideAsync(player.name, GameState.BuildSummary(player), whoAmI);
+            if (!string.IsNullOrWhiteSpace(guide)) SendReply(whoAmI, guide);
         }
     }
 }
