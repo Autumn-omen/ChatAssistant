@@ -293,3 +293,7 @@
 - 委托改随机：类型随机（高级食物 WellFed2/3 或 任意食物）+ 数量随机（高级 2-3 个 / 任意 3-5 个），每日刷新（EnsureQuest）
 - 新委托生成时聊天栏提醒玩家（「小鲸鱼今天的委托：带来 N 个食物（进度 a/b）」），经 SendNote 单机/联机发送
 - 委托数据：FriendshipData 加 questType/questTarget（原固定 QuestTarget 常量删除）
+
+### 迭代 2：委托间隔 4-7 游戏日 + 好感上限 200
+- 委托不再每日刷新，改 4-7 游戏日一次：FriendshipWorld 加 worldDay（天亮切换累计游戏天数），FriendshipData 改 questNextDay/questActive；完成委托后下次 = worldDay + rand(4,8)
+- 好感度上限 Max 100 → 200（等级阈值不变，挚友档扩到 80-200）
