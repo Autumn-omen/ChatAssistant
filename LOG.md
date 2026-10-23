@@ -297,3 +297,7 @@
 ### 迭代 2：委托间隔 4-7 游戏日 + 好感上限 200
 - 委托不再每日刷新，改 4-7 游戏日一次：FriendshipWorld 加 worldDay（天亮切换累计游戏天数），FriendshipData 改 questNextDay/questActive；完成委托后下次 = worldDay + rand(4,8)
 - 好感度上限 Max 100 → 200（等级阈值不变，挚友档扩到 80-200）
+
+### 迭代 3：档位均分到 200 + 送礼/每日聊天按游戏日刷新
+- 四档均分 0-200：初识 0-49 / 熟悉 50-99 / 伙伴 100-149 / 挚友 150-200（Level/ClientLevel/LevelPersona 同步），好感增长更慢、跟随游戏流程
+- 送礼每日上限、每日聊天 +1 的「每日」改用游戏日（worldDay）刷新，删除真实日期 Today()
