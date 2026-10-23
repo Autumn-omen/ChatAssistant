@@ -17,7 +17,8 @@ namespace ChatAssistant.Content
         public int giftsToday;                     // 当日送礼次数
         public int lastGiftDate;                   // yyyyMMdd
         public List<(string role, string content)> history = new(); // 最近 10 轮对话
-        public int questDate;                      // 委托日期 yyyyMMdd
+        public int questNextDay;                   // 下次委托出现的游戏日（worldDay 值）
+        public bool questActive;                   // 当前是否有进行中委托
         public int questType;                      // 委托类型：0=高级食物，1=任意食物
         public int questTarget;                    // 委托目标数量
         public int questProgress;                  // 已交付数量
@@ -39,7 +40,8 @@ namespace ChatAssistant.Content
                 ["giftsToday"] = giftsToday,
                 ["lastGiftDate"] = lastGiftDate,
                 ["history"] = hist,
-                ["questDate"] = questDate,
+                ["questNextDay"] = questNextDay,
+                ["questActive"] = questActive,
                 ["questType"] = questType,
                 ["questTarget"] = questTarget,
                 ["questProgress"] = questProgress,
@@ -55,7 +57,8 @@ namespace ChatAssistant.Content
             d.biomeRewarded = new HashSet<int>(tag.TryGet("biomeRewarded", out List<int> m) ? m : new List<int>());
             d.giftsToday = tag.TryGet("giftsToday", out int g) ? g : 0;
             d.lastGiftDate = tag.TryGet("lastGiftDate", out int gd) ? gd : 0;
-            d.questDate = tag.TryGet("questDate", out int qd) ? qd : 0;
+            d.questNextDay = tag.TryGet("questNextDay", out int qnd) ? qnd : 0;
+            d.questActive = tag.TryGet("questActive", out bool qa) ? qa : false;
             d.questType = tag.TryGet("questType", out int qt) ? qt : 0;
             d.questTarget = tag.TryGet("questTarget", out int qtarget) ? qtarget : 0;
             d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;

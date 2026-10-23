@@ -9,7 +9,7 @@ namespace ChatAssistant.Content
     // 好感度统一入口：加分、防刷、等级、提示。所有变化只在服务器/单机执行（联机客户端经包请求，见 ChatAssistant）。
     public static class FriendshipSystem
     {
-        public const int Max = 100;
+        public const int Max = 200;
         public const int DailyChatAmount = 1;
         public const int BossKillAmount = 8;
         public const int BiomeAmount = 3;
@@ -170,7 +170,10 @@ namespace ChatAssistant.Content
             EnsureQuest(player); // 委托每日刷新（新委托会提醒）
 
             // 委托优先：按委托类型收对应食物
-            Item? questFood = data.questType == QuestTypePremium ? FindPremiumFood(player) : FindFood(player);
+            Item? questFood = null;
+            if (data.questActive)
+                questFood = data.questType == QuestTypePremium ? FindPremiumFood(player) : FindFood(player);
+
             if (questFood != null && data.questProgress < data.questTarget)
             {
                 questFood.stack--;
@@ -179,6 +182,9 @@ namespace ChatAssistant.Content
 
                 if (data.questProgress >= data.questTarget)
                 {
+                    data.questActive = false;
+                    // 下次委托在 4-7 个游戏日之后
+                    data.questNextDay = ModContent.GetInstance<FriendshipWorld>().worldDay + Main.rand.Next(4, 8);
                     AddFriendship(player, 10, NotesQuestComplete);
                     return "委托完成啦！这些食材够我研究好一阵子了，谢谢你～";
                 }
@@ -206,18 +212,20 @@ namespace ChatAssistant.Content
             return "哇，是吃的！谢谢啦～";
         }
 
-        // 每日委托：新的一天随机生成委托类型与数量，并在聊天栏提醒玩家
+        // 委托：无进行中委托且到达下次委托日（间隔 4-7 游戏日）→ 随机生成并提醒
         public static void EnsureQuest(Player player)
         {
-            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
-            int today = Today();
-            if (data.questDate == today) return;
+            var world = ModContent.GetInstance<FriendshipWorld>();
+            var data = world.GetData(player.name);
 
-            data.questDate = today;
-            data.questProgress = 0;
-            data.questType = Main.rand.Next(2);
-            data.questTarget = data.questType == QuestTypePremium ? Main.rand.Next(2, 4) : Main.rand.Next(3, 6);
-            SendNote(player, DescribeQuest(data));
+            if (!data.questActive && world.worldDay >= data.questNextDay)
+            {
+                data.questActive = true;
+                data.questProgress = 0;
+                data.questType = Main.rand.Next(2);
+                data.questTarget = data.questType == QuestTypePremium ? Main.rand.Next(2, 4) : Main.rand.Next(3, 6);
+                SendNote(player, DescribeQuest(data));
+            }
         }
 
         public static string DescribeQuest(FriendshipData data)
