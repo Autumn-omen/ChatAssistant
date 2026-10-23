@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -46,10 +47,23 @@ namespace ChatAssistant.Content
             // 正在跟我们的 NPC 对话时，交给对话框通道（通道②），全局通道不重复回
             if (player != null && ChatService.IsTalkingToOurNpc(player)) return;
 
+            // 测试命令：/fp 数值 直接加好感（方便测试，不影响正常聊天）
+            if (player != null && TryDebugFriendship(text, player)) return;
+
             string summary = player != null ? GameState.BuildSummary(player) : "";
             int playerId = player != null ? player.whoAmI : clientId;
 
             _ = ReplyAsync(sender, text, summary, playerId);
+        }
+
+        // 解析 /fp 数值 命令；命中则加好感并返回 true
+        private static bool TryDebugFriendship(string text, Player player)
+        {
+            if (!text.StartsWith("/fp", StringComparison.OrdinalIgnoreCase)) return false;
+            var parts = text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !int.TryParse(parts[1], out int amount)) return false;
+            FriendshipSystem.DebugAddFriendship(player, amount);
+            return true;
         }
 
         private async Task ReplyAsync(string sender, string text, string summary, int playerId)

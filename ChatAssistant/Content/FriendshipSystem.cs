@@ -257,6 +257,12 @@ namespace ChatAssistant.Content
             SendNote(player, DescribeFriendship(data));
         }
 
+        // 测试用：聊天输入 /fp 数值 直接加好感（复用统一入口，截断+提示+同步）
+        public static void DebugAddFriendship(Player player, int amount)
+        {
+            AddFriendship(player, amount, NotesDailyChat);
+        }
+
         // 向该玩家发聊天栏消息（单机直接显示；联机经 SendFriendshipSync 通道同步）
         private static void SendNote(Player player, string note)
         {
