@@ -324,3 +324,12 @@
 - NPCID 真名：EaterofWorldsHead / SkeletronHead / Retinazer+Spazmatism / QueenSlimeBoss / HallowBoss / CultistBoss（原猜测名多不存在）
 - ItemID 真名：Zenith=4956、LunarFlareBook、LobsterTail、Shrimp；无单独 Crab/Lobster 食材
 - wingsLogic / miscEquips[0/3/4] / ModifyCaughtFish / statLifeMax(基础值) / IsItStorming / IsItAHappyWindyDay
+
+---
+
+## 2026-10-23 · 增量：动画重做接入（新透明底素材）—— ⏳ 待验证朝向
+
+- 素材：行走 16 帧（192×286）+ 坐姿 8 帧（坐姿.png + cell_r1_c2~c8 手势）+ 站立 + 跳跃（192×237），透明底、尺寸统一
+- 26 帧精灵表（40×1456），统一缩放 + 底部对齐；FindFrame 坐姿 8 帧手势缓慢循环（每 24 tick 换帧）
+- 踩坑：素材面朝左（像素分析：尾巴在右侧）→ 水平翻转朝右；朝向两轮修正——spriteDirection 语义实测 spriteDirection=1 时渲染翻转朝左，故向右取 -1、向左取 1
+- 旧素材的白边问题：本版透明底素材无白边
