@@ -37,8 +37,6 @@ namespace ChatAssistant.Content
         public const int BiomeHallow = 8;     // 神圣
         public const int BiomeTemple = 9;     // 神庙
 
-        private static int Today() => DateTime.Now.Year * 10000 + DateTime.Now.Month * 100 + DateTime.Now.Day;
-
         public static string GetLevelName(int level) => level switch
         {
             0 => "初识",
@@ -126,17 +124,18 @@ namespace ChatAssistant.Content
             }
         }
 
-        // 每日首次交谈 +1（点开对话框 / 全局聊天得到回应，任一触发，日期去重）
+        // 每日首次交谈 +1（点开对话框 / 全局聊天得到回应，任一触发，按游戏日去重）
         public static void TryDailyChat(Player player)
         {
-            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
-            int today = Today();
-            if (data.lastDailyChatDate != today)
+            var world = ModContent.GetInstance<FriendshipWorld>();
+            var data = world.GetData(player.name);
+            int day = world.worldDay;
+            if (data.lastDailyChatDate != day)
             {
-                data.lastDailyChatDate = today;
+                data.lastDailyChatDate = day;
                 AddFriendship(player, DailyChatAmount, NotesDailyChat);
             }
-            EnsureQuest(player); // 委托每日刷新（新的一天生成并提醒）
+            EnsureQuest(player); // 委托刷新（到间隔日生成并提醒）
         }
 
         // Boss 首杀 +8：FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重
@@ -160,14 +159,15 @@ namespace ChatAssistant.Content
         // 返回台词；没有食物返回 null。服务器端对远端玩家调用时由调用方 SendReply。
         public static string? TryGift(Player player)
         {
-            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
-            int today = Today();
-            if (data.lastGiftDate != today)
+            var world = ModContent.GetInstance<FriendshipWorld>();
+            var data = world.GetData(player.name);
+            int day = world.worldDay;
+            if (data.lastGiftDate != day)
             {
                 data.giftsToday = 0;
-                data.lastGiftDate = today;
+                data.lastGiftDate = day;
             }
-            EnsureQuest(player); // 委托每日刷新（新委托会提醒）
+            EnsureQuest(player); // 委托刷新（到间隔日生成并提醒）
 
             // 委托优先：按委托类型收对应食物
             Item? questFood = null;

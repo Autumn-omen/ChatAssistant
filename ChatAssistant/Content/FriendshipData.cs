@@ -11,11 +11,11 @@ namespace ChatAssistant.Content
         public static readonly Func<TagCompound, FriendshipData> DESERIALIZER = Load;
 
         public int friendship;                     // 0-100
-        public int lastDailyChatDate;              // yyyyMMdd，每日聊天防刷
+        public int lastDailyChatDate;              // 上次每日聊天奖励的游戏日（worldDay）
         public HashSet<int> bossRewarded = new();  // 已奖励的 boss type
         public HashSet<int> biomeRewarded = new(); // 已奖励的探索区域 id
         public int giftsToday;                     // 当日送礼次数
-        public int lastGiftDate;                   // yyyyMMdd
+        public int lastGiftDate;                   // 上次送礼的游戏日（worldDay）
         public List<(string role, string content)> history = new(); // 最近 10 轮对话
         public int questNextDay;                   // 下次委托出现的游戏日（worldDay 值）
         public bool questActive;                   // 当前是否有进行中委托
@@ -23,7 +23,7 @@ namespace ChatAssistant.Content
         public int questTarget;                    // 委托目标数量
         public int questProgress;                  // 已交付数量
 
-        public int Level => friendship <= 19 ? 0 : friendship <= 49 ? 1 : friendship <= 79 ? 2 : 3;
+        public int Level => friendship < 50 ? 0 : friendship < 100 ? 1 : friendship < 150 ? 2 : 3; // 四档均分 0-200
 
         public TagCompound SerializeData()
         {

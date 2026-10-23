@@ -13,7 +13,7 @@ namespace ChatAssistant.Content
         public HashSet<int> localBiomeSent = new();
         public int clientFriendship;
 
-        public int ClientLevel => clientFriendship <= 19 ? 0 : clientFriendship <= 49 ? 1 : clientFriendship <= 79 ? 2 : 3;
+        public int ClientLevel => clientFriendship < 50 ? 0 : clientFriendship < 100 ? 1 : clientFriendship < 150 ? 2 : 3;
 
         public override void OnEnterWorld()
         {
