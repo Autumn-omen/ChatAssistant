@@ -9,9 +9,10 @@ namespace ChatAssistant.Content
     // 好感度统一入口：加分、防刷、等级、提示。所有变化只在服务器/单机执行（联机客户端经包请求，见 ChatAssistant）。
     public static class FriendshipSystem
     {
-        public const int Max = 200;
+        public const int Max = 300;
         public const int DailyChatAmount = 1;
         public const int BossKillAmount = 8;
+        public const int WallOfFleshAmount = 30; // 血肉墙（进入困难模式的重大转折）
         public const int BiomeAmount = 3;
         public const int MaxGiftsPerDay = 3;
 
@@ -58,6 +59,13 @@ namespace ChatAssistant.Content
             "你居然打败了那么厉害的家伙！好、好厉害……我是说，这种程度对冒险者来说也算正常啦！",
             "刚才那场战斗我远远看着都紧张死了……你没事真的太好啦。",
             "连那样的敌人都能打倒，你的冒险又更进一步了呢。",
+        };
+
+        private static readonly string[] NotesWallOfFlesh =
+        {
+            "你、你居然击败了血肉墙！世界都因此改变了……小鲸鱼好感大增！",
+            "那个可怕的古神意志……竟然被推倒了。你的冒险进入了一个全新的阶段呢。",
+            "血肉墙倒下的时候，我连笔记都差点掉进海里……你真是太厉害了！",
         };
 
         private static readonly string[] NotesBiome =
@@ -138,12 +146,16 @@ namespace ChatAssistant.Content
             EnsureQuest(player); // 委托刷新（到间隔日生成并提醒）
         }
 
-        // Boss 首杀 +8：FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重
+        // Boss 首杀奖励：普通 boss +8；血肉墙（进入困难模式的重大转折）+30。
+        // FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重。
         public static void TryBossReward(Player player, int bossType)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             if (!data.bossRewarded.Add(bossType)) return;
-            AddFriendship(player, BossKillAmount, NotesBoss);
+
+            bool isWallOfFlesh = bossType == NPCID.WallofFlesh;
+            AddFriendship(player, isWallOfFlesh ? WallOfFleshAmount : BossKillAmount,
+                isWallOfFlesh ? NotesWallOfFlesh : NotesBoss);
         }
 
         // 首次探索区域 +3：biomeRewarded 集合去重

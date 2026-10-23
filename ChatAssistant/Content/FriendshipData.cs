@@ -23,7 +23,7 @@ namespace ChatAssistant.Content
         public int questTarget;                    // 委托目标数量
         public int questProgress;                  // 已交付数量
 
-        public int Level => friendship < 50 ? 0 : friendship < 100 ? 1 : friendship < 150 ? 2 : 3; // 四档均分 0-200
+        public int Level => friendship < 75 ? 0 : friendship < 150 ? 1 : friendship < 225 ? 2 : 3; // 四档均分 0-300
 
         public TagCompound SerializeData()
         {
