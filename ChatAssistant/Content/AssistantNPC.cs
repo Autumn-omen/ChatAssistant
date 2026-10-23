@@ -1,3 +1,4 @@
+using System;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -9,20 +10,39 @@ namespace ChatAssistant.Content
     [AutoloadHead]
     public class AssistantNPC : ModNPC
     {
+        private float _walkDistance; // 累计行走距离，用于换帧
+
         public override void SetStaticDefaults()
         {
-            // 26 帧：16 行走（帧 0-15）+ 9 坐/聊（帧 16-24，坐下 8 帧 + 第 1 帧补第 9）+ 1 跳跃（帧 25）
-            Main.npcFrameCount[Type] = 26;
+            // 27 帧：16 行走（帧 0-15）+ 9 坐/聊（帧 16-24）+ 1 跳跃（帧 25）+ 1 站立（帧 26）
+            Main.npcFrameCount[Type] = 27;
         }
 
-        // 原版 townNPC 已按 16 行走/9 坐姿设置帧（FindFrame 在原版之后被调用）；这里补跳跃帧。
+        // 完全接管帧逻辑（NPCLoader.FindFrame 先跑原版、再跑本方法，这里覆盖为最终帧）：
+        // 跳跃（离地）→ 帧 25；行走 → 帧 0-15 循环；坐下 → 帧 16 静态；站立 → 帧 26。
         public override void FindFrame(int frameHeight)
         {
-            // 离地（跳跃/受击下落）且非不受重力 → 显示跳跃帧（第 26 帧，索引 25）
             if (NPC.velocity.Y != 0f && !NPC.noGravity)
             {
-                NPC.frame.Y = 25 * frameHeight;
+                NPC.frame.Y = 25 * frameHeight; // 跳跃帧
+                return;
             }
+
+            if (NPC.velocity.X != 0f)
+            {
+                _walkDistance += Math.Abs(NPC.velocity.X);
+                int frame = (int)(_walkDistance / 2f) % 16; // 每走 ~2px 换一帧，16 帧循环
+                NPC.frame.Y = frame * frameHeight;
+                return;
+            }
+
+            if (NPC.ai[0] == 5f) // 坐下（townNPC 的 ai[0]==5 表示坐姿状态）
+            {
+                NPC.frame.Y = 16 * frameHeight; // 坐姿（静态，坐下不动）
+                return;
+            }
+
+            NPC.frame.Y = 26 * frameHeight; // 站立帧
         }
 
         public override void SetDefaults()
