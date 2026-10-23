@@ -257,10 +257,17 @@ namespace ChatAssistant.Content
             SendNote(player, DescribeFriendship(data));
         }
 
-        // 测试用：聊天输入 /fp 数值 直接加好感（复用统一入口，截断+提示+同步）
+        // 测试用：聊天输入 /fp 数值 直接增减好感（正数加、负数减，截断 0-Max，提示+同步）
         public static void DebugAddFriendship(Player player, int amount)
         {
-            AddFriendship(player, amount, NotesDailyChat);
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            int before = data.friendship;
+            data.friendship = Math.Max(0, Math.Min(Max, data.friendship + amount));
+            int delta = data.friendship - before;
+            if (delta == 0) return;
+
+            string note = $"小鲸鱼好感 {(delta > 0 ? "+" : "")}{delta}（{data.friendship}/{Max}，{GetLevelName(data.Level)}）";
+            SendNote(player, note);
         }
 
         // 向该玩家发聊天栏消息（单机直接显示；联机经 SendFriendshipSync 通道同步）
