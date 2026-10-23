@@ -23,9 +23,9 @@ namespace ChatAssistant.Content
         // 跳跃（离地）→ 帧 25；行走 → 帧 0-15 循环；坐下 → 帧 16-23 手势循环；站立 → 帧 24。
         public override void FindFrame(int frameHeight)
         {
-            // 朝向跟随移动方向：贴图默认朝右，spriteDirection=-1 时渲染镜像朝左
-            if (NPC.velocity.X > 0f) NPC.spriteDirection = 1;
-            else if (NPC.velocity.X < 0f) NPC.spriteDirection = -1;
+            // 朝向跟随移动方向：贴图朝右；实测 spriteDirection=1 时渲染翻转朝左，故向右取 -1、向左取 1
+            if (NPC.velocity.X > 0f) NPC.spriteDirection = -1;
+            else if (NPC.velocity.X < 0f) NPC.spriteDirection = 1;
 
             if (NPC.velocity.Y != 0f && !NPC.noGravity)
             {
