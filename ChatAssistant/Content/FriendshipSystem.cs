@@ -24,7 +24,8 @@ namespace ChatAssistant.Content
         public const byte EventBiome = 1;
         public const byte EventGift = 2;
         public const byte EventRequestSync = 3;
-        public const byte EventGuide = 4; // 冒险指南请求
+        public const byte EventGuide = 4;           // 冒险指南请求
+        public const byte EventShowFriendship = 5;  // 显示当前好感度
 
         // 探索区域 id
         public const int BiomeSky = 0;        // 太空
@@ -119,7 +120,7 @@ namespace ChatAssistant.Content
             {
                 if (player == Main.LocalPlayer)
                 {
-                    Main.NewText(note, Color.Orange); // host&play：本地直接显示，不依赖网络回环
+                    Main.NewText(note, Color.SkyBlue); // host&play：本地直接显示，不依赖网络回环
                 }
                 else
                 {
@@ -128,7 +129,7 @@ namespace ChatAssistant.Content
             }
             else // 单机
             {
-                Main.NewText(note, Color.Orange);
+                Main.NewText(note, Color.SkyBlue);
             }
         }
 
@@ -246,6 +247,16 @@ namespace ChatAssistant.Content
             return $"小鲸鱼今天的委托：带来 {data.questTarget} 个{item}（进度 {data.questProgress}/{data.questTarget}）";
         }
 
+        public static string DescribeFriendship(FriendshipData data)
+            => $"小鲸鱼当前好感：{data.friendship}/{Max}（{GetLevelName(data.Level)}）";
+
+        // 向玩家显示当前好感度（点开对话框时调用）
+        public static void ShowFriendship(Player player)
+        {
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
+            SendNote(player, DescribeFriendship(data));
+        }
+
         // 向该玩家发聊天栏消息（单机直接显示；联机经 SendFriendshipSync 通道同步）
         private static void SendNote(Player player, string note)
         {
@@ -253,13 +264,13 @@ namespace ChatAssistant.Content
             if (Main.netMode == NetmodeID.Server)
             {
                 if (player == Main.LocalPlayer)
-                    Main.NewText(note, Color.Orange);
+                    Main.NewText(note, Color.SkyBlue);
                 else
                     ChatAssistant.SendFriendshipSync(player.whoAmI, data.friendship, note);
             }
             else
             {
-                Main.NewText(note, Color.Orange);
+                Main.NewText(note, Color.SkyBlue);
             }
         }
 

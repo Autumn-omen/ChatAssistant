@@ -163,10 +163,17 @@ namespace ChatAssistant.Content
 
             // 每日首次交谈 +1 的触发点之一（另一处是全局聊天回应，见 ChatInterceptor）。
             // 送礼改走对话框「送礼」按钮（渔夫任务按钮同款），见 SetChatButtons/OnChatButtonClicked。
+            // 点开对话框时显示当前好感度（常驻查看入口）。
             if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
                 ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventDailyChat, 0);
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventShowFriendship, 0);
+            }
             else
+            {
                 FriendshipSystem.TryDailyChat(p);
+                FriendshipSystem.ShowFriendship(p);
+            }
 
             string[] pool;
             if (Main.bloodMoon) pool = ChatBloodMoon;

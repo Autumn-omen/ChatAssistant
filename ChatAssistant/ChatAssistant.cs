@@ -124,7 +124,7 @@ namespace ChatAssistant
                 Player p = Main.LocalPlayer;
                 if (p == null || !p.active) return;
                 p.GetModPlayer<FriendshipPlayer>().clientFriendship = friendship;
-                if (!string.IsNullOrEmpty(note)) Main.NewText(note, Microsoft.Xna.Framework.Color.Orange);
+                if (!string.IsNullOrEmpty(note)) Main.NewText(note, Microsoft.Xna.Framework.Color.SkyBlue);
             });
         }
 
@@ -149,6 +149,9 @@ namespace ChatAssistant
                     break;
                 case FriendshipSystem.EventGuide:
                     _ = HandleGuideAsync(player, whoAmI);
+                    break;
+                case FriendshipSystem.EventShowFriendship:
+                    FriendshipSystem.ShowFriendship(player);
                     break;
                 case FriendshipSystem.EventRequestSync:
                     SendFriendshipSync(whoAmI, ModContent.GetInstance<FriendshipWorld>().GetData(player.name).friendship, "");

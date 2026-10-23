@@ -71,11 +71,11 @@ namespace ChatAssistant.Content
                 string line = $"[小鲸鱼] {reply}";
                 if (Main.netMode == NetmodeID.Server)
                 {
-                    ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(line), Color.LightGreen);
+                    ChatHelper.BroadcastChatMessage(NetworkText.FromLiteral(line), Color.SkyBlue);
                 }
                 else if (Main.netMode == NetmodeID.SinglePlayer)
                 {
-                    Main.NewText(line, Color.LightGreen);
+                    Main.NewText(line, Color.SkyBlue);
                 }
             });
         }
