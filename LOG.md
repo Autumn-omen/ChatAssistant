@@ -333,3 +333,22 @@
 - 26 帧精灵表（40×1456），统一缩放 + 底部对齐；FindFrame 坐姿 8 帧手势缓慢循环（每 24 tick 换帧）
 - 踩坑：素材面朝左（像素分析：尾巴在右侧）→ 水平翻转朝右；朝向两轮修正——spriteDirection 语义实测 spriteDirection=1 时渲染翻转朝左，故向右取 -1、向左取 1
 - 旧素材的白边问题：本版透明底素材无白边
+
+### 动画朝向修复（三连踩坑，最终已修好）
+1. 素材面朝左（尾巴在右侧）→ 全部帧水平翻转成朝右（ImageOps.mirror）
+2. 翻转后「一直朝右」→ 原版 townNPC 朝向逻辑不在 FindFrame，改为在 FindFrame 显式更新 spriteDirection
+3. 「左右反向」→ 实测 TML 渲染 `spriteDirection=1` 时翻转朝左，与标准约定相反 → 交换赋值：向右 `spriteDirection=-1`、向左 `spriteDirection=1` ✅
+
+---
+
+## 2026-10-25 · 封包分享 + C 盘爆满排查
+
+### 封包分享（给朋友测试）
+- 打包 `ChatAssistant.tmod`（author 改 Anonymous 重新 build）+ 安装说明 → `哦鲸鲸模组.zip`（工作区）
+- 另复制到桌面「新建文件夹」（tmod + 模组介绍.txt）
+- 隐私确认：API key 不在仓库/包内（实际 key 在游戏目录 ModConfigs，未打包）；封包产物作者已匿名，源码 author 已恢复「不诜」
+
+### C 盘爆满排查（结论：与哦鲸鲸无关）
+- mod 代码无任何文件写入操作（grep File/Stream 无结果）；存档数据每角色几 KB（history 上限 20 条，wiki 资料不记历史）
+- C 盘真实占用：**.NET SDK 4.5G**（`C:\Program Files\dotnet`：packs 3.5G + runtime 6/8/9 三套 + sdk 9.0.306）+ tModLoader 2.8G（mod.7z 540M 旧残留 + Mods 1.3G + Worlds 764M + Players 168M 备份）
+- 结论：朋友只「使用」mod 不需要 .NET SDK；开发才需要（wiki 指南建议 .NET 8，本机装的是 9.0，能编译 net8.0 目标所以 build 正常）
