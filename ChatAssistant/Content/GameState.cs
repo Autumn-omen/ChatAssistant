@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.GameContent.Events;
 using Terraria.ID;
 using Terraria.Localization;
+using Terraria.ModLoader;
 
 namespace ChatAssistant.Content
 {
@@ -26,6 +27,22 @@ namespace ChatAssistant.Content
             sb.AppendLine("== 附近 ==");
             sb.AppendLine(GetNearbySummary(p));
             return sb.ToString();
+        }
+
+        // 物品名 + 所属 mod 标注（模组物品如「村正（CalamityMod）」，原版不加）
+        private static string ItemName(Item it)
+        {
+            string name = it.Name;
+            string? mod = ItemKnowledge.GetModName(it.type);
+            return mod != null ? $"{name}（{mod}）" : name;
+        }
+
+        // NPC 名 + 所属 mod 标注
+        private static string NpcName(NPC n)
+        {
+            string name = Lang.GetNPCNameValue(n.type);
+            string? mod = NPCLoader.GetNPC(n.type)?.Mod?.Name;
+            return mod != null ? $"{name}（{mod}）" : name;
         }
 
         // ---------- 玩家 ----------
@@ -86,7 +103,7 @@ namespace ChatAssistant.Content
             {
                 var it = p.inventory[i];
                 if (it == null || it.IsAir) continue;
-                items.Add(it.stack > 1 ? $"{it.Name}×{it.stack}" : it.Name);
+                items.Add(it.stack > 1 ? $"{ItemName(it)}×{it.stack}" : ItemName(it));
             }
             if (items.Count == 0) return "空";
             if (items.Count > 20)
@@ -100,18 +117,18 @@ namespace ChatAssistant.Content
             if (p.HeldItem != null && !p.HeldItem.IsAir)
             {
                 // 附伤害，给 LLM 客观强度信号（判断装备是否远超当前进度）
-                parts.Add(p.HeldItem.damage > 0 ? $"手持:{p.HeldItem.Name}（伤害{p.HeldItem.damage}）" : $"手持:{p.HeldItem.Name}");
+                parts.Add(p.HeldItem.damage > 0 ? $"手持:{ItemName(p.HeldItem)}（伤害{p.HeldItem.damage}）" : $"手持:{ItemName(p.HeldItem)}");
             }
 
             string[] slots = { "头", "身", "腿" };
             for (int i = 0; i < 3 && i < p.armor.Length; i++)
                 if (p.armor[i] != null && !p.armor[i].IsAir)
-                    parts.Add($"{slots[i]}:{p.armor[i].Name}");
+                    parts.Add($"{slots[i]}:{ItemName(p.armor[i])}");
 
             var acc = new List<string>();
             for (int i = 3; i < 10 && i < p.armor.Length; i++)
                 if (p.armor[i] != null && !p.armor[i].IsAir)
-                    acc.Add(p.armor[i].Name);
+                    acc.Add(ItemName(p.armor[i]));
             if (acc.Count > 0) parts.Add($"饰品:{string.Join("、", acc)}");
 
             return parts.Count > 0 ? string.Join(" ", parts) : "无";
@@ -235,7 +252,7 @@ namespace ChatAssistant.Content
                 if (n == null || !n.active) continue;
                 if (Vector2.Distance(p.Center, n.Center) > NearbyRadius * 16f) continue;
 
-                string name = Lang.GetNPCNameValue(n.type);
+                string name = NpcName(n);
                 if (n.friendly) npcs.Add(name);
                 else if (n.damage > 0) enemies.Add(name);
             }
@@ -257,7 +274,7 @@ namespace ChatAssistant.Content
                 var it = Main.item[i];
                 if (it == null || !it.active || it.IsAir) continue;
                 if (Vector2.Distance(p.Center, it.Center) > NearbyRadius * 16f) continue;
-                result.Add(it.stack > 1 ? $"{it.Name}×{it.stack}" : it.Name);
+                result.Add(it.stack > 1 ? $"{ItemName(it)}×{it.stack}" : ItemName(it));
             }
             return result;
         }

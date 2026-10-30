@@ -26,6 +26,12 @@ namespace ChatAssistant.Content
             return data;
         }
 
+        // 清空本世界所有角色的数据（聊天记录 + 好感/里程碑/委托等状态）
+        public void ClearAll()
+        {
+            ByCharacter.Clear();
+        }
+
         // 天亮（夜晚→白天）即新的一天，累计游戏天数
         public override void PostUpdateWorld()
         {

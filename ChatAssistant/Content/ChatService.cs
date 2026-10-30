@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Text;
 using System.Threading.Tasks;
 using Terraria;
 using Terraria.ModLoader;
@@ -55,11 +57,16 @@ namespace ChatAssistant.Content
             string reply;
             try
             {
-                // 第一轮：带 wiki 指令（LLM 需要查资料时输出 [WIKI:搜索词]）
-                reply = await CallAsync(client, system + "\n" + PersonaTexts.WikiInstruction, userMessage, sender);
+                // 第一轮：带 wiki + 物品内省两条指令（LLM 按问题类型输出 [WIKI:搜索词] 或 [ITEM:物品名]）
+                reply = await CallAsync(client, system + "\n" + PersonaTexts.WikiInstruction + "\n" + PersonaTexts.ItemInstruction, userMessage, sender);
 
-                // 检测到 wiki 令牌 → 检索 → 第二轮带资料（不再给 wiki 指令，防循环）
-                if (TryParseWikiToken(reply, out string query))
+                // 检测到物品令牌 → 内省 → 第二轮带物品卡
+                if (TryParseItemToken(reply, out string itemName))
+                {
+                    reply = await ResolveItemAsync(client, system, userMessage, sender, itemName);
+                }
+                // 检测到 wiki 令牌 → 检索 → 第二轮带资料（不再给指令，防循环）
+                else if (TryParseWikiToken(reply, out string query))
                 {
                     string? wikiText = ChatAssistant.Wiki != null
                         ? await ChatAssistant.Wiki.QueryAsync(query)
@@ -91,23 +98,84 @@ namespace ChatAssistant.Content
         private static async Task<string> CallAsync(DeepSeekClient client, string system, string user, string playerName)
         {
             var history = SessionManager.GetHistory(playerName);
-            return (await client.SendChatAsync(system, user, history)).Trim();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            string reply = (await client.SendChatAsync(system, user, history)).Trim();
+            sw.Stop();
+            if (ChatAssistantConfig.Get().EnableVerboseLogging)
+                ModContent.GetInstance<ChatAssistant>().Logger.Info($"[ChatService] 一轮 LLM 调用耗时 {sw.ElapsedMilliseconds}ms");
+            return reply;
         }
 
-        // 解析 [WIKI:搜索词] 令牌（与 [SKIP] 同构）；无令牌或词为空返回 false
+        // 解析 [WIKI:搜索词] 令牌；无令牌或词为空返回 false。不要求行首——LLM 常把人设台词和令牌混在一段话里。
         private static bool TryParseWikiToken(string reply, out string query)
+            => TryParseToken(reply, "[WIKI:", out query);
+
+        // 解析 [ITEM:物品名] 令牌；同上
+        private static bool TryParseItemToken(string reply, out string query)
+            => TryParseToken(reply, "[ITEM:", out query);
+
+        // 在回复任意位置找 [前缀:内容] 令牌并取出内容
+        private static bool TryParseToken(string reply, string prefix, out string query)
         {
             query = "";
-            const string prefix = "[WIKI:";
-            if (!reply.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                return false;
+            int start = reply.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
+            if (start < 0) return false;
 
-            int start = prefix.Length;
-            int end = reply.IndexOf(']', start);
+            int valueStart = start + prefix.Length;
+            int end = reply.IndexOf(']', valueStart);
             if (end < 0) end = reply.Length;
 
-            query = reply.Substring(start, end - start).Trim();
+            query = reply.Substring(valueStart, end - valueStart).Trim();
             return query.Length > 0;
+        }
+
+        // 物品内省第二轮：查游戏内数据 → 拼物品卡 → 再问 LLM
+        private static async Task<string> ResolveItemAsync(DeepSeekClient client, string system, string user, string playerName, string itemName)
+        {
+            var types = ItemKnowledge.ResolveAll(itemName);
+            string context = types.Count == 0
+                ? string.Format(PersonaTexts.ItemMissNote, itemName)
+                : string.Format(PersonaTexts.ItemContextPrefix, itemName, BuildItemCard(types));
+
+            string reply = await CallAsync(client, system + "\n" + context, user, playerName);
+
+            // 防御：第二轮仍输出令牌（极少见）→ 兜底话术
+            if (TryParseItemToken(reply, out _) || TryParseWikiToken(reply, out _))
+                reply = "资料检索出问题啦，先按我记得的回答吧～";
+            return reply;
+        }
+
+        // 拼物品卡：所属 mod + 效果 + 合成配方 + 用途；同名冲突时逐一列出供消歧
+        private static string BuildItemCard(List<int> types)
+        {
+            var sb = new StringBuilder();
+            if (types.Count > 1)
+                sb.AppendLine($"（注意：游戏里有 {types.Count} 个同名物品，分属不同模组，按玩家问的那个对应模组回答；分不清就问玩家是哪个 mod 的）");
+
+            const int maxMatches = 6;
+            int count = Math.Min(types.Count, maxMatches);
+            for (int i = 0; i < count; i++)
+            {
+                int type = types[i];
+                if (types.Count > 1)
+                    sb.AppendLine($"【{i + 1}】");
+
+                string? mod = ItemKnowledge.GetModName(type);
+                sb.AppendLine(mod != null ? $"所属模组：{mod}" : "所属：原版");
+
+                string? desc = ItemKnowledge.GetDescription(type);
+                if (desc != null) sb.AppendLine("效果：\n" + desc);
+
+                string? recipe = ItemKnowledge.GetRecipe(type);
+                if (recipe != null) sb.AppendLine("合成配方：\n" + recipe);
+
+                string? uses = ItemKnowledge.GetUses(type);
+                if (uses != null) sb.AppendLine("用途（可参与合成）：\n" + uses);
+            }
+            if (types.Count > maxMatches)
+                sb.AppendLine($"（还有 {types.Count - maxMatches} 个同名物品未列出）");
+
+            return sb.ToString().Trim();
         }
 
         // 玩家是否正在跟我们的 NPC 对话（用于避免通道①和通道②重复回复）
