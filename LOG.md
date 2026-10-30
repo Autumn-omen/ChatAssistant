@@ -368,3 +368,30 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告
 - 纯重构、行为不变；游戏内人眼验证待做（对话/好感/里程碑/开场台词/点名接话正常）
+
+---
+
+## 2026-10-30 · 模组兼容第一块：名字解析层 + 配方内省 + tooltip —— ✅ 游戏内验证通过
+
+### 做了什么
+- 新建 `ItemKnowledge.cs`：惰性构建的物品知识内省——别名索引（当前语言名+内部名→类型ID）、配方双向索引（怎么合成/有什么用）、tooltip 效果
+- 令牌协议：新增 `[ITEM:物品名]`，与 `[WIKI:]` 并列；ChatService 加两轮内省流程（吐令牌→解析→注入物品卡→再答）
+- `GameState`：背包/装备/附近物品/NPC 标注「所属 mod」（修多模组下识别不准）
+- 配方渲染始终显示个数（材料×N → 产物×N）
+- 新建 `DebugCommands.cs`：/fp /status /hist /clear /item /find /idx /rebuild /quest /milestone 全套调试命令
+- 人设准则补一条：玩家问任何游戏内容都要认真回复，不能敷衍岔开话题
+
+### 关键踩坑与修复（本轮反复迭代）
+- **Recipe 字段**：TML 1.4.4 的 `createItem` 是 `Item`、`requiredItem` 是 `List<Item>`（材料名/数量直接 `.Name`/`.stack`）、`requiredTile` 是 `List<int>`（猜测的 int[] 不对）
+- **`Lang.GetItemNameValue` 无多文化重载** → 英文名不单独做，别名只收「当前语言名+内部名」
+- **tooltip**：`Lang.GetTooltip(type)` → `ItemTooltip`，用 `.Lines` + `.GetLine(i)` 取逐行
+- **令牌解析只认行首 → 改成任意位置 `IndexOf`**：LLM 会把令牌裹在人设台词里（「好嘞～…[ITEM:超新星]」）
+- **BasePrompt 里的「输出 [WIKI:]」指令会教唆第二轮继续吐令牌** → 把令牌指令从 BasePrompt 挪出，物品卡结尾明令「别再吐令牌」
+- **索引过早构建拿不到汉化名**（CalamityCN 在 PostSetupContent 后才生效）→ 改成**惰性构建**（首次查询时构建）
+- **同名物品冲突**（多个 mod 都有「超新星」）→ 索引同名不覆盖、全列出，物品卡带所属 mod 标签供消歧
+- **社区名 vs 游戏名不一致**（Zenith 游戏里叫「天顶」、社区叫「天顶剑」）→ 加**前缀模糊匹配**（查询词以索引名为前缀时命中）
+
+### 验证
+- 模组物品「超新星」合成/效果 ✅、原版物品「天顶剑」合成 ✅（走前缀匹配到「天顶」）
+- 配方个数显示 ✅；`dotnet build` 0 错误 0 警告
+- 待验证：更多物品的稳定性、原版「玩法/攻略」走 [WIKI:] 的完整性

@@ -22,12 +22,18 @@
 
 ## 待做（后续）
 
-1. **模组兼容**（设计已定，待开工指令）——让小鲸鱼拥有其他已装模组的知识。
-   - **⚠️ 开工前先做「代码结构简洁化」**：① 文案分离（散落三处的 ChatService prompt / AssistantNPC 台词池 / FriendshipSystem Notes 抽成文案模块或读 `人设/` 数据文件）；② ChatService 职责拆分 + GetReplyAsync/GetGuideAsync 去重；③ 小债——好感四档阈值重复两处、ChatInterceptor._mod 死字段、FriendshipData.friendship 注释「0-100」改 300、DetectMilestone 16 连 if 改谓词表。
+1. **模组兼容**（进行中）——让小鲸鲸拥有其他已装模组的知识。
+   - ✅ 前置「代码结构简洁化」已完成（2026-10-30）：文案集中 `PersonaTexts.cs`、ChatService 拆分去重、好感阈值统一、里程碑谓词表、名字统一「小鲸鲸→小鲸鱼」。
    - **架构**：统一「知识源适配层」，特性探测（`TryGetMod`）只做一次；每能力一个接口（`IBossProgressSource` / `IRecipeSource` / `ILootSource`），原生兜底 + 三方增强，不撒 `if(装了XX)` 补丁。
-   - **软依赖（仅此一个）**：Boss Checklist——`Call("GetBossInfoDictionary", Mod, 版本)` → `downed`/`displayName`/`progression`/`loot`/`dropRateInfo`（参考其 `BossChecklistIntegrationExample.cs`）。
-   - **参考实现（不依赖）**：Recipe Browser——它的 `Mod.Call` 是输入型（只有 AddItemCategory/AddItemFilter，无查询接口）；配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`（见其 LootCache.cs）。我们零依赖自己实现。
-   - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 的双向别名索引。**索引只存内存、不进 prompt**；每次只注入命中项片段（token 与 wiki 同级）；一次最多查 N 个（截断）。汉化模组走 TML 本地化、`it.Name` 自动正确；坑：索引晚建/惰性建，译名与 LLM 记忆不一致时靠英文/内部名兜底 + 模糊匹配。
-   - **来源分工**：配方=内省（精确）、掉落=内省（精确）、模组 boss 进度=Boss Checklist、攻略/商店/宝箱/钓鱼=多 wiki + LLM 兜底。
-   - **施工顺序**：① Boss Checklist 软依赖 → ② 配方内省 → ③ 掉落内省（单独一轮）→ ④ 多 wiki 路由。
+   - **软依赖（仅此一个）**：Boss Checklist——`Call("GetBossInfoDictionary", Mod, 版本)` → `downed`/`displayName`/`progression`/`loot`/`dropRateInfo`。
+   - **参考实现（不依赖）**：Recipe Browser——配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`。零依赖自己实现。
+   - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 双向别名索引。只存内存不进 prompt；每次只注入命中项片段；一次最多查 N 个。汉化模组走 TML 本地化自动正确；译名与 LLM 记忆不一致靠英文/内部名 + 模糊匹配兜底。
+   - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、掉落=内省（精确）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
+   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省（本轮，原版/模组统一）→ ② Boss Checklist 软依赖 → ③ 掉落内省 → ④ 多 wiki 路由（可配置表）。
+
+   **本轮 plan（第一块：名字解析层 + 配方内省 + tooltip 效果内省）**
+   - 做什么：让「玩家问物品合成/效果」走内省精确回答，原版模组通吃；顺手修「多模组下识别不准」（状态里标注所属 mod）。
+   - 怎么做：① 名字解析层——建内存别名索引（中文/英文/内部名 → 类型 ID，类型 → 所属 mod）；② 配方内省——读 `Main.recipe[]` 建「物品→能造它的配方」+「物品→它参与的配方」双向索引；③ tooltip 效果内省——取物品游戏内原文效果描述；④ 令牌——新增 `[RECIPE:物品名]` 与 `[WIKI:]` 并列；⑤ GameState 给模组物品/怪标注所属 mod。API 字段名实现时先用 ilspycmd 核对（`Lang.GetItemNameValue` 多文化重载、`ModItem.Name`、`ItemLoader.GetItem(type).Mod`、`Recipe` 字段、tooltip 取法）。
+   - 怎么算完成：单机问一个原版物品 + 一个模组物品的合成能精确答出配方；问效果能答出游戏内原文；背包模组物品带所属 mod；`dotnet build` 0 错误 0 警告。
+
 2. 深海秘密剧情（人设文档远期）
