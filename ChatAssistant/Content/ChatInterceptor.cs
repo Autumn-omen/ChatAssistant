@@ -13,18 +13,14 @@ namespace ChatAssistant.Content
     // 全局聊天通道（通道①）：拦截所有普通聊天 → 取实时状态 → 带历史调 DeepSeek → 判断接话 → 全房广播回复。
     internal sealed class ChatInterceptor : ILoadable
     {
-        private Mod? _mod;
-
         public void Load(Mod mod)
         {
-            _mod = mod;
             On_SayChatCommand.ProcessIncomingMessage += OnSayMessage;
         }
 
         public void Unload()
         {
             On_SayChatCommand.ProcessIncomingMessage -= OnSayMessage;
-            _mod = null;
         }
 
         private void OnSayMessage(

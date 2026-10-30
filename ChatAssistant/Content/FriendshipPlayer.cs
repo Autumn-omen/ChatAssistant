@@ -15,7 +15,7 @@ namespace ChatAssistant.Content
         public HashSet<int> localMilestones = new(); // 会话内已上报的里程碑，防每帧重复发包
         public int clientFriendship;
 
-        public int ClientLevel => clientFriendship < 75 ? 0 : clientFriendship < 150 ? 1 : clientFriendship < 225 ? 2 : 3;
+        public int ClientLevel => FriendshipSystem.LevelOf(clientFriendship);
 
         public override void OnEnterWorld()
         {
@@ -83,24 +83,31 @@ namespace ChatAssistant.Content
                 FriendshipSystem.TryMilestone(p, id.Value);
         }
 
+        // 里程碑判定表（顺序即优先级）：首次满足且未触发 → 返回该里程碑 id。加新里程碑只加一行，不再堆 if。
+        private static readonly (Func<Player, bool> test, int id)[] MilestoneChecks =
+        {
+            (p => p.statLifeMax >= 400, FriendshipSystem.Milestone400Hp),
+            (p => p.statLifeMax >= 500, FriendshipSystem.Milestone500Hp),
+            (p => p.statManaMax >= 200, FriendshipSystem.Milestone200Mana),
+            (p => p.wingsLogic > 0, FriendshipSystem.MilestoneWings),
+            (p => HasMiscItem(p, 3), FriendshipSystem.MilestoneMount),
+            (p => HasMiscItem(p, 4), FriendshipSystem.MilestoneHook),
+            (p => HasMiscItem(p, 0), FriendshipSystem.MilestonePet),
+            (p => p.dead, FriendshipSystem.MilestoneFirstDeath),
+            (p => p.statLifeMax >= 405, FriendshipSystem.MilestoneLifeFruit),
+            (p => p.inventory[53] != null && p.inventory[53].stack >= 1, FriendshipSystem.MilestonePlatinum),
+            (p => HasItemType(p, ItemID.LifeCrystal), FriendshipSystem.MilestoneLifeCrystal),
+            (p => HasMagicBook(p), FriendshipSystem.MilestoneMagicBook),
+            (p => HasSeafood(p), FriendshipSystem.MilestoneSeafood),
+            (p => p.ZoneSkyHeight, FriendshipSystem.MilestoneSpace),
+            (p => HasItemType(p, ItemID.Zenith), FriendshipSystem.MilestoneZenith),
+        };
+
         private int? DetectMilestone(Player p)
         {
-            var done = localMilestones;
-            if (p.statLifeMax >= 400 && !done.Contains(FriendshipSystem.Milestone400Hp)) return FriendshipSystem.Milestone400Hp;
-            if (p.statLifeMax >= 500 && !done.Contains(FriendshipSystem.Milestone500Hp)) return FriendshipSystem.Milestone500Hp;
-            if (p.statManaMax >= 200 && !done.Contains(FriendshipSystem.Milestone200Mana)) return FriendshipSystem.Milestone200Mana;
-            if (p.wingsLogic > 0 && !done.Contains(FriendshipSystem.MilestoneWings)) return FriendshipSystem.MilestoneWings;
-            if (HasMiscItem(p, 3) && !done.Contains(FriendshipSystem.MilestoneMount)) return FriendshipSystem.MilestoneMount;
-            if (HasMiscItem(p, 4) && !done.Contains(FriendshipSystem.MilestoneHook)) return FriendshipSystem.MilestoneHook;
-            if (HasMiscItem(p, 0) && !done.Contains(FriendshipSystem.MilestonePet)) return FriendshipSystem.MilestonePet;
-            if (p.dead && !done.Contains(FriendshipSystem.MilestoneFirstDeath)) return FriendshipSystem.MilestoneFirstDeath;
-            if (p.statLifeMax >= 405 && !done.Contains(FriendshipSystem.MilestoneLifeFruit)) return FriendshipSystem.MilestoneLifeFruit;
-            if (p.inventory[53] != null && p.inventory[53].stack >= 1 && !done.Contains(FriendshipSystem.MilestonePlatinum)) return FriendshipSystem.MilestonePlatinum;
-            if (HasItemType(p, ItemID.LifeCrystal) && !done.Contains(FriendshipSystem.MilestoneLifeCrystal)) return FriendshipSystem.MilestoneLifeCrystal;
-            if (HasMagicBook(p) && !done.Contains(FriendshipSystem.MilestoneMagicBook)) return FriendshipSystem.MilestoneMagicBook;
-            if (HasSeafood(p) && !done.Contains(FriendshipSystem.MilestoneSeafood)) return FriendshipSystem.MilestoneSeafood;
-            if (p.ZoneSkyHeight && !done.Contains(FriendshipSystem.MilestoneSpace)) return FriendshipSystem.MilestoneSpace;
-            if (HasItemType(p, ItemID.Zenith) && !done.Contains(FriendshipSystem.MilestoneZenith)) return FriendshipSystem.MilestoneZenith;
+            foreach (var (test, id) in MilestoneChecks)
+                if (!localMilestones.Contains(id) && test(p))
+                    return id;
             return null;
         }
 

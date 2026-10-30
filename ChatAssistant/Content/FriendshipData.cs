@@ -10,7 +10,7 @@ namespace ChatAssistant.Content
     {
         public static readonly Func<TagCompound, FriendshipData> DESERIALIZER = Load;
 
-        public int friendship;                     // 0-100
+        public int friendship;                     // 0-300
         public int lastDailyChatDate;              // 上次每日聊天奖励的游戏日（worldDay）
         public HashSet<int> bossRewarded = new();  // 已奖励的 boss type
         public HashSet<int> biomeRewarded = new(); // 已奖励的探索区域 id
@@ -24,7 +24,7 @@ namespace ChatAssistant.Content
         public int questProgress;                  // 已交付数量
         public HashSet<int> milestones = new();    // 已触发的成长里程碑 id
 
-        public int Level => friendship < 75 ? 0 : friendship < 150 ? 1 : friendship < 225 ? 2 : 3; // 四档均分 0-300
+        public int Level => FriendshipSystem.LevelOf(friendship); // 四档均分 0-300
 
         public TagCompound SerializeData()
         {
