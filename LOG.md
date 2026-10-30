@@ -347,3 +347,24 @@
 - 打包 `ChatAssistant.tmod`（author 改 Anonymous 重新 build）+ 安装说明 → `哦鲸鲸模组.zip`（工作区）
 - 另复制到桌面「新建文件夹」（tmod + 模组介绍.txt）
 - 隐私确认：API key 不在仓库/包内（实际 key 在游戏目录 ModConfigs，未打包）；封包产物作者已匿名，源码 author 已恢复「不诜」
+
+---
+
+## 2026-10-30 · 代码结构简洁化 + 名字统一 —— ✅ 通过（build 0 错误 0 警告）
+
+### 做了什么
+- 新建 `PersonaTexts.cs`：集中全部人设/文案（LLM prompt、开场台词池、好感提示、里程碑/boss 专属台词），逻辑文件不再内嵌长文案
+- `ChatService.cs`：prompt 迁出，抽 `CallAsync` 消除 GetReplyAsync/GetGuideAsync 的重复调用；QueueMainThread/IsTalkingToOurNpc 保留
+- `AssistantNPC.cs`/`FriendshipSystem.cs`：删内嵌文案块，改引用 PersonaTexts
+- `FriendshipData.cs`/`FriendshipPlayer.cs`：好感四档阈值统一到 `FriendshipSystem.LevelOf`（消除两处重复，防漂移）
+- `FriendshipPlayer.cs`：DetectMilestone 16 连 if → 谓词表（加新里程碑只加一行）
+- `ChatInterceptor.cs`：删死字段 `_mod`
+- 名字修正：5 处「小鲸鲸」→「小鲸鱼」（原代码遗留笔误，别处均用小鲸鱼）；JudgeInstruction 点名识别补「小鲸鱼」（旧名「小助手」保留兼容）
+
+### 关键决策
+- 文案集中为编译内嵌静态类，而非运行时读 `人设/` 文件——mod 打包成 .tmod 后读外部文件不现实
+- 移动大量中文文案靠人工逐字转录，build 只保证编译对、不保证逐字对 → 已请用户 spot-check 确认
+
+### 验证
+- `dotnet build` 0 错误 0 警告
+- 纯重构、行为不变；游戏内人眼验证待做（对话/好感/里程碑/开场台词/点名接话正常）

@@ -22,4 +22,12 @@
 
 ## 待做（后续）
 
-1. 深海秘密剧情（人设文档远期）
+1. **模组兼容**（设计已定，待开工指令）——让小鲸鱼拥有其他已装模组的知识。
+   - **⚠️ 开工前先做「代码结构简洁化」**：① 文案分离（散落三处的 ChatService prompt / AssistantNPC 台词池 / FriendshipSystem Notes 抽成文案模块或读 `人设/` 数据文件）；② ChatService 职责拆分 + GetReplyAsync/GetGuideAsync 去重；③ 小债——好感四档阈值重复两处、ChatInterceptor._mod 死字段、FriendshipData.friendship 注释「0-100」改 300、DetectMilestone 16 连 if 改谓词表。
+   - **架构**：统一「知识源适配层」，特性探测（`TryGetMod`）只做一次；每能力一个接口（`IBossProgressSource` / `IRecipeSource` / `ILootSource`），原生兜底 + 三方增强，不撒 `if(装了XX)` 补丁。
+   - **软依赖（仅此一个）**：Boss Checklist——`Call("GetBossInfoDictionary", Mod, 版本)` → `downed`/`displayName`/`progression`/`loot`/`dropRateInfo`（参考其 `BossChecklistIntegrationExample.cs`）。
+   - **参考实现（不依赖）**：Recipe Browser——它的 `Mod.Call` 是输入型（只有 AddItemCategory/AddItemFilter，无查询接口）；配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`（见其 LootCache.cs）。我们零依赖自己实现。
+   - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 的双向别名索引。**索引只存内存、不进 prompt**；每次只注入命中项片段（token 与 wiki 同级）；一次最多查 N 个（截断）。汉化模组走 TML 本地化、`it.Name` 自动正确；坑：索引晚建/惰性建，译名与 LLM 记忆不一致时靠英文/内部名兜底 + 模糊匹配。
+   - **来源分工**：配方=内省（精确）、掉落=内省（精确）、模组 boss 进度=Boss Checklist、攻略/商店/宝箱/钓鱼=多 wiki + LLM 兜底。
+   - **施工顺序**：① Boss Checklist 软依赖 → ② 配方内省 → ③ 掉落内省（单独一轮）→ ④ 多 wiki 路由。
+2. 深海秘密剧情（人设文档远期）
