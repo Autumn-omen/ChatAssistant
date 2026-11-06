@@ -438,3 +438,25 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告；.tmod 已产出到 Mods 目录
 - 待游戏内人眼验证：装 Boss Checklist + 至少一个模组 boss 的档里，问「XX 掉什么/打过没」精确答出；`/bossdown` 列模组 boss；`/boss 名字` 出 boss 卡；不装 BC 时原版 boss 列表行为不变
+
+---
+
+## 2026-11-06 · 模组兼容第三块：掉落内省（[DROP:] 令牌 + ItemDropsDB）—— ✅ 施工完成，待游戏内验证
+
+### 做了什么
+- 新建 `NpcKnowledge.cs`：NPC 名索引（惰性构建，中文名 `Lang.GetNPCNameValue` + 内部名 `ModNPC.Name` + 所属 mod）+ 掉落内省 `GetDrops(npcId)` + 掉落卡渲染
+- 掉落内省：`Main.ItemDropsDB.GetRulesForNPCID(npcId, false)` 逐条 `ReportDroprates`，再展开 boss 宝藏袋（`ItemID.Sets.BossBag`）内容；渲染跳过袋本身与硬币（`ItemID.Sets.CommonCoin`）
+- 令牌 `[DROP:怪物名]`：ChatService 加分发；掉落卡 = 物品名 ×堆叠（掉率%，条件）
+- `[BOSS:]` 瘦身：`BossEntry` 删 DropRateInfo/Loot/TreasureBag/Relic 字段与解析，`BuildBossCard` 删掉落段，只留名字/所属mod/是否击败/进度/召唤；掉落统一走 `[DROP:]`（单一数据源）
+- 指令重路由：`BossInstruction` 掉落→`[DROP:]`、新增 `DropInstruction`、`WikiInstruction` 补「掉落用 [DROP:]」
+- 调试命令 `/drop <怪物名>`、`/npcfind <子串>`
+
+### 关键 API（ilspycmd + BossChecklist BossTracker 核对）
+- `Main.ItemDropsDB`（`Terraria.GameContent.ItemDropRules.ItemDropDatabase`）：`GetRulesForNPCID(int npcNetId, bool includeGlobalDrops=true)`、`GetRulesForItemID(int itemID)`
+- `IItemDropRule.ReportDroprates(List<DropRateInfo> drops, DropRateInfoChainFeed ratesInfo)`，feed 用 `new DropRateInfoChainFeed(1f)`
+- `NPCLoader.NPCCount`（NPC 总数）、`NPCLoader.GetNPC(type)` 返回 ModNPC（原版为 null）
+- `ItemID.Sets.BossBag`（bool[] 宝藏袋集合）、`ItemID.Sets.CommonCoin`（bool[] 硬币集合）
+
+### 验证
+- `dotnet build` 0 错误 0 警告；.tmod 已产出
+- 待游戏内人眼验证：问普通怪 + boss 掉落能精确答出（boss 含宝藏袋内容）；`/drop` 出掉落卡；`[BOSS:]` 仍答「打过没/怎么召唤」

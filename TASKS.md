@@ -28,19 +28,19 @@
    - **软依赖（仅此一个）**：Boss Checklist——`Call("GetBossInfoDictionary", Mod, 版本)` → `downed`/`displayName`/`progression`/`loot`/`dropRateInfo`。
    - **参考实现（不依赖）**：Recipe Browser——配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`。零依赖自己实现。
    - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 双向别名索引。只存内存不进 prompt；每次只注入命中项片段；一次最多查 N 个。汉化模组走 TML 本地化自动正确；译名与 LLM 记忆不一致靠英文/内部名 + 模糊匹配兜底。
-   - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、boss 掉落=本轮先走 Boss Checklist 的 loot/dropRateInfo、其余掉落=内省（精确，第③步）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
-   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省 ✅（commit c3245a6）→ ② Boss Checklist 软依赖 ✅ 施工完成、待游戏内验证（2026-11-06）→ ③ 掉落内省 → ④ 多 wiki 路由（可配置表）。
+   - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、掉落=内省（精确，`Main.ItemDropsDB`，boss 与普通怪通吃、含宝藏袋展开）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
+   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省 ✅（c3245a6）→ ② Boss Checklist 软依赖 ✅（b1e4408）→ ③ 掉落内省 ✅ 施工完成、待游戏内验证（2026-11-06）→ ④ 多 wiki 路由（可配置表）。
 
-   **本轮 plan（第二块：Boss Checklist 软依赖）—— ✅ 施工完成（2026-11-06），待游戏内验证**
-   - 做什么：让小鲸鲸拥有已装模组的 boss 知识——哪些 boss、打过没有、进度层级、掉什么/掉率、怎么召唤；原版 boss 的「已击败」列表也统一改走这一层（装了 Boss Checklist 用它的全量数据，没装则回退现有硬编码，行为不变）。
-   - 怎么做（API 已用 BossChecklist 源码核对，细节见本轮 LOG）：
-     1. 新增 `BossKnowledge.cs`（仿 ItemKnowledge）：boss 名索引 + 数据来源抽象。来源接口 `IBossSource` 两个实现——`NativeBossSource`（现有硬编码原版 downed，兜底）+ `BossChecklistSource`（软依赖增强）；特性探测 `TryGetMod("BossChecklist")` 只做一次。
-     2. `BossChecklistSource`：在 `PostAddRecipes()` 里 `Call("GetBossInfoDictionary", Mod, "1.6")` → `Dictionary<string, Dictionary<string, object>>`；内层键 `key / modSource / displayName(LocalizedText) / progression(float) / downed(Func<bool>) / isBoss / isMiniboss / isEvent / npcIDs / spawnInfo(Func<LocalizedText>) / spawnItems / treasureBag(int) / relic(int) / dropRateInfo(List<DropRateInfo>) / loot(List<int>) / collectibles(List<int>)`。
-     3. `DropRateInfo`（`Terraria.GameContent.ItemDropRules`）字段：`itemId / stackMin / stackMax / dropRate(float 0~1) / conditions(List<IItemDropRuleCondition>)`。掉率渲染 `dropRate×100%`；条件文案用 `cond.GetConditionDescription()`（不手写枚举白名单）。
-     4. boss 名解析：别名 = `displayName.Value`（当前语言名）+ `key`（内部名），精确 + 前缀模糊匹配（复用 ItemKnowledge 的匹配策略，但对象是 boss）。
-     5. 令牌 `[BOSS:名字]`：ChatService 加分发（仿 `[ITEM:]`），命中注入 boss 卡：名字 / 所属 mod / 是否击败 / 进度层级 / 掉落（物品名+掉率+条件，含 treasureBag/relic 标注）/ 召唤条件（spawnInfo）。
-     6. `GameState`「已击败 boss」改走 `BossKnowledge`（BC 有则全量含模组 boss、名字带所属 mod；无则回退硬编码）。
-     7. 调试命令 `/boss <名字>` 查单个 boss 卡、`/bossdown` 列已击败 boss。
-   - 怎么算完成：在装了 Boss Checklist + 至少一个模组 boss 的档里，问「XX 掉什么 / 打过没」能精确答出；`/bossdown` 能列出模组 boss；不装 Boss Checklist 时原版 boss 列表行为不变；`dotnet build` 0 错误 0 警告。
+   **本轮 plan（第三块：掉落内省）—— ✅ 施工完成（2026-11-06），待游戏内验证**
+   - 做什么：让小鲸鲸精确答「任意怪/boss 掉什么、掉率多少」——用 `Main.ItemDropsDB` 内省（原版模组通吃、boss 与普通怪通吃、自动展开 boss 宝藏袋内容）；boss 掉落统一改走这里，`[BOSS:]` 删掉落段只留 boss 元信息。
+   - 怎么做（API 已用 BossChecklist BossTracker + ilspycmd 核对）：
+     1. 新增 `NpcKnowledge.cs`（仿 ItemKnowledge）：NPC 名索引（惰性构建——`Lang.GetNPCNameValue(type)` 中文名 + `NPCLoader.GetNPC(type).Name` 内部名 + 所属 mod），精确+前缀模糊匹配。
+     2. 掉落内省 `GetDrops(npcId)`：`Main.ItemDropsDB.GetRulesForNPCID(npcId, false)` 逐条 `rule.ReportDroprates(drops, new DropRateInfoChainFeed(1f))`；再把结果里的 boss 宝藏袋（`ItemID.Sets.BossBag[itemId]`）用 `GetRulesForItemID` 展开合并。渲染时跳过袋本身与硬币（`ItemID.Sets.CommonCoin`）。
+     3. 掉率渲染 `dropRate×100%`、条件 `cond.GetConditionDescription()`、堆叠 `×min~max`——从 `BossKnowledge.RenderDrops` 迁到 `NpcKnowledge`（唯一掉落渲染处，不重复）。
+     4. 令牌 `[DROP:怪物名]`：ChatService 加分发（仿 `[ITEM:]`/`[BOSS:]`），命中注入掉落卡。
+     5. `[BOSS:]` 瘦身：`BossEntry` 删 `DropRateInfo/Loot/TreasureBag/Relic` 字段与解析，`BuildBossCard` 删掉落/宝藏袋/圣物段，只留名字/所属 mod/是否击败/进度/召唤条件。
+     6. 指令重路由：`BossInstruction` 改为「boss 是否击败/进度/召唤 → [BOSS:]；boss 掉落 → [DROP:]」；新增 `DropInstruction`「怪/boss 掉落 → [DROP:怪物名]」；`WikiInstruction` 补「掉落用 [DROP:]」。
+     7. 调试命令 `/drop <怪物名>` 查掉落卡、`/npcfind <子串>` 找 NPC 名。
+   - 怎么算完成：问一个普通怪 + 一个 boss 的掉落能精确答出（boss 含宝藏袋内容）；`/drop` 出掉落卡；`[BOSS:]` 仍能答「打过没/怎么召唤」；`dotnet build` 0 错误 0 警告。
 
 2. 深海秘密剧情（人设文档远期）

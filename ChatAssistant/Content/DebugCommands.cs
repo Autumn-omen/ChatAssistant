@@ -28,6 +28,8 @@ namespace ChatAssistant.Content
                 case "/idx": Idx(); return true;
                 case "/boss": return Boss(arg(1));
                 case "/bossdown": BossDown(); return true;
+                case "/drop": return Drop(arg(1));
+                case "/npcfind": return NpcFind(arg(1));
                 case "/rebuild": Rebuild(); return true;
                 case "/quest": Quest(player); return true;
                 case "/milestone": return Milestone(arg(1), player);
@@ -134,6 +136,26 @@ namespace ChatAssistant.Content
         {
             var downed = BossKnowledge.GetDownedBosses();
             Echo(downed.Count > 0 ? $"已击败 boss：{string.Join("、", downed)}" : "暂无已击败 boss");
+        }
+
+        // /drop <怪物名>：查询 NPC 掉落（名字解析 + 掉落卡）
+        private static bool Drop(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) { Echo("用法：/drop <怪物名>"); return true; }
+            var types = NpcKnowledge.ResolveAll(name);
+            if (types.Count == 0) { Echo($"未找到怪物「{name}」"); return true; }
+            string? card = NpcKnowledge.BuildDropCard(types);
+            if (card != null) Echo(card.Replace("\n", " / "));
+            return true;
+        }
+
+        // /npcfind <子串>：查找名字含子串的 NPC
+        private static bool NpcFind(string sub)
+        {
+            if (string.IsNullOrWhiteSpace(sub)) { Echo("用法：/npcfind <子串>"); return true; }
+            var names = NpcKnowledge.FindNames(sub);
+            Echo(names.Count > 0 ? $"含「{sub}」的名字（{names.Count}）：{string.Join("、", names)}" : $"没有名字含「{sub}」");
+            return true;
         }
 
         // /quest：显示当前委托

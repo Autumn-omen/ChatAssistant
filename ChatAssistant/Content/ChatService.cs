@@ -57,8 +57,8 @@ namespace ChatAssistant.Content
             string reply;
             try
             {
-                // 第一轮：带 wiki + 物品 + boss 三条指令（LLM 按问题类型输出对应令牌）
-                reply = await CallAsync(client, system + "\n" + PersonaTexts.WikiInstruction + "\n" + PersonaTexts.ItemInstruction + "\n" + PersonaTexts.BossInstruction, userMessage, sender);
+                // 第一轮：带 wiki + 物品 + boss + 掉落四条指令（LLM 按问题类型输出对应令牌）
+                reply = await CallAsync(client, system + "\n" + PersonaTexts.WikiInstruction + "\n" + PersonaTexts.ItemInstruction + "\n" + PersonaTexts.BossInstruction + "\n" + PersonaTexts.DropInstruction, userMessage, sender);
 
                 // 检测到物品令牌 → 内省 → 第二轮带物品卡
                 if (TryParseItemToken(reply, out string itemName))
@@ -69,6 +69,11 @@ namespace ChatAssistant.Content
                 else if (TryParseBossToken(reply, out string bossName))
                 {
                     reply = await ResolveBossAsync(client, system, userMessage, sender, bossName);
+                }
+                // 检测到掉落令牌 → 内省 → 第二轮带掉落卡
+                else if (TryParseDropToken(reply, out string dropName))
+                {
+                    reply = await ResolveDropAsync(client, system, userMessage, sender, dropName);
                 }
                 // 检测到 wiki 令牌 → 检索 → 第二轮带资料（不再给指令，防循环）
                 else if (TryParseWikiToken(reply, out string query))
@@ -123,6 +128,10 @@ namespace ChatAssistant.Content
         private static bool TryParseBossToken(string reply, out string query)
             => TryParseToken(reply, "[BOSS:", out query);
 
+        // 解析 [DROP:怪物名] 令牌；同上
+        private static bool TryParseDropToken(string reply, out string query)
+            => TryParseToken(reply, "[DROP:", out query);
+
         // 在回复任意位置找 [前缀:内容] 令牌并取出内容
         private static bool TryParseToken(string reply, string prefix, out string query)
         {
@@ -149,7 +158,7 @@ namespace ChatAssistant.Content
             string reply = await CallAsync(client, system + "\n" + context, user, playerName);
 
             // 防御：第二轮仍输出令牌（极少见）→ 兜底话术
-            if (TryParseItemToken(reply, out _) || TryParseBossToken(reply, out _) || TryParseWikiToken(reply, out _))
+            if (TryParseItemToken(reply, out _) || TryParseBossToken(reply, out _) || TryParseDropToken(reply, out _) || TryParseWikiToken(reply, out _))
                 reply = "资料检索出问题啦，先按我记得的回答吧～";
             return reply;
         }
@@ -165,7 +174,23 @@ namespace ChatAssistant.Content
             string reply = await CallAsync(client, system + "\n" + context, user, playerName);
 
             // 防御：第二轮仍输出令牌（极少见）→ 兜底话术
-            if (TryParseItemToken(reply, out _) || TryParseBossToken(reply, out _) || TryParseWikiToken(reply, out _))
+            if (TryParseItemToken(reply, out _) || TryParseBossToken(reply, out _) || TryParseDropToken(reply, out _) || TryParseWikiToken(reply, out _))
+                reply = "资料检索出问题啦，先按我记得的回答吧～";
+            return reply;
+        }
+
+        // 掉落内省第二轮：查游戏内 NPC 掉落 → 拼掉落卡 → 再问 LLM
+        private static async Task<string> ResolveDropAsync(DeepSeekClient client, string system, string user, string playerName, string npcName)
+        {
+            var types = NpcKnowledge.ResolveAll(npcName);
+            string context = types.Count == 0
+                ? string.Format(PersonaTexts.DropMissNote, npcName)
+                : string.Format(PersonaTexts.DropContextPrefix, npcName, NpcKnowledge.BuildDropCard(types));
+
+            string reply = await CallAsync(client, system + "\n" + context, user, playerName);
+
+            // 防御：第二轮仍输出令牌（极少见）→ 兜底话术
+            if (TryParseItemToken(reply, out _) || TryParseBossToken(reply, out _) || TryParseDropToken(reply, out _) || TryParseWikiToken(reply, out _))
                 reply = "资料检索出问题啦，先按我记得的回答吧～";
             return reply;
         }
