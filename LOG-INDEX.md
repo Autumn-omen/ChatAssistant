@@ -26,4 +26,4 @@
 | 2026-11-06 | 模组兼容第三块：掉落内省（[DROP:]令牌 + ItemDropsDB + /drop /npcfind），游戏内验证通过 | LOG.md · 模组兼容第三块 | 70d65b6 |
 | 2026-11-06 | 模组兼容第四块：多 wiki 路由（WikiRouting + ModWikiMap 配置 + /wiki），游戏内验证通过 | LOG.md · 模组兼容第四块 | f4afabd |
 | 2026-11-06 | wiki 功能暂时隐藏（EnableWiki 默认关 + 不注入 wiki 指令），代码保留待后续改动 | LOG.md · wiki 功能暂时隐藏 | 92410c2 |
-| 2026-11-06 | 关掉好感度常驻显示（移除 ShowFriendship 及 EventShowFriendship 包） | LOG.md · 关掉好感度常驻显示 | 待提交 |
+| 2026-11-06 | 关掉好感度常驻显示（移除 ShowFriendship 及 EventShowFriendship 包） | LOG.md · 关掉好感度常驻显示 | 0340044 |
