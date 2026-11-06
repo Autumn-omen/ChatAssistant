@@ -57,8 +57,11 @@ namespace ChatAssistant.Content
             string reply;
             try
             {
-                // 第一轮：带 wiki + 物品 + boss + 掉落四条指令（LLM 按问题类型输出对应令牌）
-                reply = await CallAsync(client, system + "\n" + PersonaTexts.WikiInstruction + "\n" + PersonaTexts.ItemInstruction + "\n" + PersonaTexts.BossInstruction + "\n" + PersonaTexts.DropInstruction, userMessage, sender);
+                // 第一轮：带内省指令（LLM 按问题类型输出对应令牌）。wiki 指令仅在开关打开时注入（默认关）
+                string instruction = PersonaTexts.ItemInstruction + "\n" + PersonaTexts.BossInstruction + "\n" + PersonaTexts.DropInstruction;
+                if (ChatAssistantConfig.Get().EnableWiki)
+                    instruction = PersonaTexts.WikiInstruction + "\n" + instruction;
+                reply = await CallAsync(client, system + "\n" + instruction, userMessage, sender);
 
                 // 检测到物品令牌 → 内省 → 第二轮带物品卡
                 if (TryParseItemToken(reply, out string itemName))

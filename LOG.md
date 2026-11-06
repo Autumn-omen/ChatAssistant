@@ -479,3 +479,13 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告；.tmod 已产出
 - 待游戏内人眼验证：`/wiki <模组物品/boss 名>` 显示检测到的 mod；配一条 `CalamityMod=...` 后问 Calamity 攻略命中 Calamity wiki；不配/原版仍查 vanilla
+
+---
+
+## 2026-11-06 · wiki 功能暂时隐藏 —— 默认关闭
+
+### 做了什么
+- `EnableWiki` 默认改 `false`（原 `true`）
+- ChatService 只在 `EnableWiki` 开启时才注入 `WikiInstruction`
+- Item/Boss/Drop 指令里的 `[WIKI:]` 交叉引用清掉（改为「别用 [X:]」），LLM 默认感知不到 wiki
+- wiki 相关代码 / 配置（WikiBaseUrl、ModWikiMap）/ 调试命令 `/wiki` 全部保留，后续改动直接在现有基础上做
