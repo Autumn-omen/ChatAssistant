@@ -489,3 +489,12 @@
 - ChatService 只在 `EnableWiki` 开启时才注入 `WikiInstruction`
 - Item/Boss/Drop 指令里的 `[WIKI:]` 交叉引用清掉（改为「别用 [X:]」），LLM 默认感知不到 wiki
 - wiki 相关代码 / 配置（WikiBaseUrl、ModWikiMap）/ 调试命令 `/wiki` 全部保留，后续改动直接在现有基础上做
+
+---
+
+## 2026-11-06 · 关掉好感度常驻显示
+
+### 做了什么
+- 移除点开对话框时自动显示「小鲸鱼当前好感」的常驻查看入口（GetChat 不再触发 ShowFriendship）
+- 删除随之无引用的 `ShowFriendship` / `DescribeFriendship` / `EventShowFriendship` 包常量与包处理分支
+- 每日首次交谈 +1、好感度数值系统不受影响；好感仍可通过 `/status`、`/fp` 调试命令查看

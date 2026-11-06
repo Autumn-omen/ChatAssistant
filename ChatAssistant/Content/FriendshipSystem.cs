@@ -44,7 +44,6 @@ namespace ChatAssistant.Content
         public const byte EventGift = 2;
         public const byte EventRequestSync = 3;
         public const byte EventGuide = 4;           // 冒险指南请求
-        public const byte EventShowFriendship = 5;  // 显示当前好感度
         public const byte EventMilestone = 6;       // 成长里程碑触发
 
         // 探索区域 id
@@ -221,16 +220,6 @@ namespace ChatAssistant.Content
         {
             string item = data.questType == QuestTypePremium ? "高级食物" : "食物";
             return $"小鲸鱼今天的委托：带来 {data.questTarget} 个{item}（进度 {data.questProgress}/{data.questTarget}）";
-        }
-
-        public static string DescribeFriendship(FriendshipData data)
-            => $"小鲸鱼当前好感：{data.friendship}/{Max}（{GetLevelName(data.Level)}）";
-
-        // 向玩家显示当前好感度（点开对话框时调用）
-        public static void ShowFriendship(Player player)
-        {
-            var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
-            SendNote(player, DescribeFriendship(data));
         }
 
         // 成长里程碑：首次达成发专属台词（不加数值），milestones 集合去重

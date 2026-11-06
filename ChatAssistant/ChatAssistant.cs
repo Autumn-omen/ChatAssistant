@@ -150,9 +150,6 @@ namespace ChatAssistant
                 case FriendshipSystem.EventGuide:
                     _ = HandleGuideAsync(player, whoAmI);
                     break;
-                case FriendshipSystem.EventShowFriendship:
-                    FriendshipSystem.ShowFriendship(player);
-                    break;
                 case FriendshipSystem.EventMilestone:
                     FriendshipSystem.TryMilestone(player, arg);
                     break;
