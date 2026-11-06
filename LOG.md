@@ -413,3 +413,28 @@
 
 ### 验证
 - `dotnet build` 0 错误 0 警告；游戏内人眼验证通过（行走/坐姿/站立正常）
+
+---
+
+## 2026-11-06 · 模组兼容第二块：Boss Checklist 软依赖 —— ✅ 施工完成，待游戏内验证
+
+### 做了什么
+- 新建 `BossKnowledge.cs`：boss 知识内省——数据来源抽象成 `IBossSource` 两实现（`NativeBossSource` 原版硬编码 downed 兜底 + `BossChecklistSource` 软依赖增强），特性探测 `TryGetMod` 只做一次；boss 名索引（惰性构建，displayName + 内部 key 双别名，精确+前缀模糊）；boss 卡渲染（名字/所属mod/是否击败/进度/掉落+掉率+条件/宝藏袋/圣物/召唤条件）
+- 新建 `BossKnowledgeSystem.cs`：`PostAddRecipes` 挂载点调 `Initialize()`
+- 令牌 `[BOSS:boss名]`：ChatService 加分发（仿 `[ITEM:]`），命中注入 boss 卡再问 LLM；PersonaTexts 加 BossInstruction/BossContextPrefix/BossMissNote，并让 WikiInstruction 把 boss 掉落类问题路由到 `[BOSS:]`
+- `GameState`「已击败 boss」改走 `BossKnowledge`（装了 BC 含模组 boss，没装回退原版硬编码）
+- 调试命令 `/boss <名字>`、`/bossdown`
+
+### 关键踩坑与核对（本轮用 BossChecklist 源码 + ilspycmd 全部落地，避免重猜）
+- **Boss Checklist API**（`BossChecklistIntegrationExample.cs` + `EntryInfo.cs`）：
+  - `Call("GetBossInfoDictionary", Mod, "1.6")`，返回 `Dictionary<string, Dictionary<string, object>>`，须在 `PostAddRecipes()`（不是 PostSetupContent）；先查 `bc.Version >= new Version(1,6)`
+  - 内层键：`key / modSource / displayName(LocalizedText) / progression(float) / downed(Func<bool>) / isBoss / isMiniboss / isEvent / npcIDs / spawnInfo(Func<LocalizedText>) / spawnItems / treasureBag(int) / relic(int) / dropRateInfo(List<DropRateInfo>) / loot(List<int>) / collectibles(List<int>)`
+  - `displayName.Value` 惰性取当前语言名；`downed` 是 `Func<bool>` 每次调用读实时状态
+- **`DropRateInfo` 是 `Terraria.GameContent.ItemDropRules` 结构体**（不是 `Terraria.ModLoader`）：`itemId / stackMin / stackMax / dropRate(float 0~1) / conditions(List<IItemDropRuleCondition>)`；掉率 = `dropRate×100%`（`CommonDrop.ReportDroprates` 里 `dropRate = chanceNumerator/chanceDenominator × parentDroprateChance`，是 0~1 分数）；条件文案 `cond.GetConditionDescription()`（在 `IProvideItemConditionDescription` 上，不手写白名单）
+- **`Mod.PostAddRecipes()` 已 Obsolete**（`[Obsolete("Use ModSystem.PostAddRecipes", true)]`）→ 挂 ModSystem
+- **boss 名可能带聊天颜色标签** → `StripTags` 用 `ChatManager.ParseMessage(...).Where(x => x.GetType()==typeof(TextSnippet))`（与 `BossChecklist.RemoveChatTags` 同法；只拆字符串不碰字体，线程安全）
+- 名字索引惰性构建：与 ItemKnowledge 同理——独立汉化包（CalamityCN）在 PostSetupContent 后才生效，首次查询时 `displayName.Value` 才拿到中文
+
+### 验证
+- `dotnet build` 0 错误 0 警告；.tmod 已产出到 Mods 目录
+- 待游戏内人眼验证：装 Boss Checklist + 至少一个模组 boss 的档里，问「XX 掉什么/打过没」精确答出；`/bossdown` 列模组 boss；`/boss 名字` 出 boss 卡；不装 BC 时原版 boss 列表行为不变

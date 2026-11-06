@@ -34,7 +34,7 @@ namespace ChatAssistant.Content
         public const string WikiInstruction =
             "游戏知识类问题（玩法、攻略、boss 打法、背景故事、机制等）：如果你不确定或需要准确信息，" +
             "就只输出一行 [WIKI:搜索词]（用中文官方名或简短关键词），代码会检索中文 wiki 后把资料给你，你再基于资料回答。" +
-            "确定能答的问题直接正常回答，不要滥用 [WIKI]。物品的合成/效果/数值/用途用 [ITEM:物品名]，别用 [WIKI]。";
+            "确定能答的问题直接正常回答，不要滥用 [WIKI]。物品的合成/效果/数值/用途用 [ITEM:物品名]，boss 的掉落/掉率/是否击败/召唤条件用 [BOSS:boss名]，都别用 [WIKI]。";
 
         // 物品内省指令：合成/效果/数值/用途问题输出 [ITEM:物品名]，代码查游戏内数据再喂回。
         public const string ItemInstruction =
@@ -42,12 +42,25 @@ namespace ChatAssistant.Content
             "代码会查游戏内数据把该物品的合成配方/效果/用途给你，你再基于资料回答。原版和模组物品都适用。" +
             "玩法、攻略、boss 打法、背景故事等文案问题用 [WIKI:搜索词]，别用 [ITEM:]。";
 
+        // boss 内省指令：掉落/掉率/是否击败/召唤问题输出 [BOSS:boss名]，代码查游戏内数据再喂回。
+        public const string BossInstruction =
+            "boss 类问题（这个 boss 掉什么、掉率多少、打过没有、怎么召唤、是哪个模组的）：就只输出一行 [BOSS:boss名]（用游戏内显示的中文名或玩家原话里的名字），" +
+            "代码会查游戏内数据把该 boss 的掉落/掉率/是否击败/召唤条件给你，你再基于资料回答。原版和模组 boss 都适用。" +
+            "boss 的攻略/打法/背景故事用 [WIKI:搜索词]，别用 [BOSS:]。";
+
         // 物品卡注入模板（所属 mod + 效果 + 配方 + 用途）
         public const string ItemContextPrefix =
             "关于「{0}」的资料（游戏内数据，可信）：\n{1}\n（你已经有上面的资料了，现在直接用中文、符合人设、简短地回答，不要照抄原文，也不要再输出 [ITEM:...] 或 [WIKI:...] 之类的令牌。）";
 
         public const string ItemMissNote =
             "「{0}」在游戏内数据里没查到。凭你已有的知识直接回答，不确定就坦率承认，绝不编造；不要再输出 [ITEM:...] 或 [WIKI:...] 令牌。";
+
+        // boss 卡注入模板（名字/所属mod/是否击败/进度/掉落+掉率/召唤条件）
+        public const string BossContextPrefix =
+            "关于「{0}」的资料（游戏内数据，可信）：\n{1}\n（你已经有上面的资料了，现在直接用中文、符合人设、简短地回答，不要照抄原文，也不要再输出 [BOSS:...] 或 [ITEM:...] 或 [WIKI:...] 之类的令牌。）";
+
+        public const string BossMissNote =
+            "「{0}」在 boss 数据里没查到。凭你已有的知识直接回答，不确定就坦率承认，绝不编造；不要再输出 [BOSS:...] 或 [ITEM:...] 或 [WIKI:...] 令牌。";
 
         // wiki 资料注入模板：要求用中文、按人设基于资料回答，不照抄原文。
         public const string WikiContextPrefix =

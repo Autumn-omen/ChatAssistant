@@ -26,6 +26,8 @@ namespace ChatAssistant.Content
                 case "/item": return Item(arg(1));
                 case "/find": return Find(arg(1));
                 case "/idx": Idx(); return true;
+                case "/boss": return Boss(arg(1));
+                case "/bossdown": BossDown(); return true;
                 case "/rebuild": Rebuild(); return true;
                 case "/quest": Quest(player); return true;
                 case "/milestone": return Milestone(arg(1), player);
@@ -114,6 +116,24 @@ namespace ChatAssistant.Content
         {
             ItemKnowledge.Build();
             Echo("已重建索引：" + ItemKnowledge.Stats());
+        }
+
+        // /boss <名字>：查询单个 boss（名字解析 + boss 卡）
+        private static bool Boss(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) { Echo("用法：/boss <boss名>"); return true; }
+            var entries = BossKnowledge.ResolveBoss(name);
+            if (entries.Count == 0) { Echo($"未找到 boss「{name}」"); return true; }
+            string? card = BossKnowledge.BuildBossCard(entries);
+            if (card != null) Echo(card.Replace("\n", " / "));
+            return true;
+        }
+
+        // /bossdown：列已击败 boss
+        private static void BossDown()
+        {
+            var downed = BossKnowledge.GetDownedBosses();
+            Echo(downed.Count > 0 ? $"已击败 boss：{string.Join("、", downed)}" : "暂无已击败 boss");
         }
 
         // /quest：显示当前委托

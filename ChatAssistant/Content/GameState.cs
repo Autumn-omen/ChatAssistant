@@ -189,26 +189,8 @@ namespace ChatAssistant.Content
 
         private static string GetBossesDowned()
         {
-            var downed = new List<string>();
-            void Add(bool flag, string name) { if (flag) downed.Add(name); }
-
-            Add(NPC.downedSlimeKing, "史莱姆王");
-            Add(NPC.downedBoss1, "克苏鲁之眼");
-            Add(NPC.downedBoss2, "世界吞噬者/克苏鲁之脑");
-            Add(NPC.downedBoss3, "骷髅王");
-            Add(NPC.downedQueenBee, "蜂后");
-            Add(NPC.downedDeerclops, "独眼巨鹿");
-            Add(NPC.downedQueenSlime, "史莱姆皇后");
-            Add(NPC.downedMechBoss1, "毁灭者");
-            Add(NPC.downedMechBoss2, "双子魔眼");
-            Add(NPC.downedMechBoss3, "机械骷髅王");
-            Add(NPC.downedPlantBoss, "世纪之花");
-            Add(NPC.downedGolemBoss, "石巨人");
-            Add(NPC.downedFishron, "猪龙鱼公爵");
-            Add(NPC.downedEmpressOfLight, "光之女皇");
-            Add(NPC.downedAncientCultist, "拜月教邪教徒");
-            Add(NPC.downedMoonlord, "月亮领主");
-
+            // 走 BossKnowledge：装了 Boss Checklist 则含模组 boss，否则回退原版硬编码（NativeBossSource）
+            var downed = BossKnowledge.GetDownedBosses();
             return downed.Count > 0 ? string.Join("、", downed) : "暂无";
         }
 

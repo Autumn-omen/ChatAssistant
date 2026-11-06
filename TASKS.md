@@ -28,12 +28,19 @@
    - **软依赖（仅此一个）**：Boss Checklist——`Call("GetBossInfoDictionary", Mod, 版本)` → `downed`/`displayName`/`progression`/`loot`/`dropRateInfo`。
    - **参考实现（不依赖）**：Recipe Browser——配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`。零依赖自己实现。
    - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 双向别名索引。只存内存不进 prompt；每次只注入命中项片段；一次最多查 N 个。汉化模组走 TML 本地化自动正确；译名与 LLM 记忆不一致靠英文/内部名 + 模糊匹配兜底。
-   - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、掉落=内省（精确）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
-   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省（本轮，原版/模组统一）→ ② Boss Checklist 软依赖 → ③ 掉落内省 → ④ 多 wiki 路由（可配置表）。
+   - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、boss 掉落=本轮先走 Boss Checklist 的 loot/dropRateInfo、其余掉落=内省（精确，第③步）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
+   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省 ✅（commit c3245a6）→ ② Boss Checklist 软依赖 ✅ 施工完成、待游戏内验证（2026-11-06）→ ③ 掉落内省 → ④ 多 wiki 路由（可配置表）。
 
-   **本轮 plan（第一块：名字解析层 + 配方内省 + tooltip 效果内省）**
-   - 做什么：让「玩家问物品合成/效果」走内省精确回答，原版模组通吃；顺手修「多模组下识别不准」（状态里标注所属 mod）。
-   - 怎么做：① 名字解析层——建内存别名索引（中文/英文/内部名 → 类型 ID，类型 → 所属 mod）；② 配方内省——读 `Main.recipe[]` 建「物品→能造它的配方」+「物品→它参与的配方」双向索引；③ tooltip 效果内省——取物品游戏内原文效果描述；④ 令牌——新增 `[RECIPE:物品名]` 与 `[WIKI:]` 并列；⑤ GameState 给模组物品/怪标注所属 mod。API 字段名实现时先用 ilspycmd 核对（`Lang.GetItemNameValue` 多文化重载、`ModItem.Name`、`ItemLoader.GetItem(type).Mod`、`Recipe` 字段、tooltip 取法）。
-   - 怎么算完成：单机问一个原版物品 + 一个模组物品的合成能精确答出配方；问效果能答出游戏内原文；背包模组物品带所属 mod；`dotnet build` 0 错误 0 警告。
+   **本轮 plan（第二块：Boss Checklist 软依赖）—— ✅ 施工完成（2026-11-06），待游戏内验证**
+   - 做什么：让小鲸鲸拥有已装模组的 boss 知识——哪些 boss、打过没有、进度层级、掉什么/掉率、怎么召唤；原版 boss 的「已击败」列表也统一改走这一层（装了 Boss Checklist 用它的全量数据，没装则回退现有硬编码，行为不变）。
+   - 怎么做（API 已用 BossChecklist 源码核对，细节见本轮 LOG）：
+     1. 新增 `BossKnowledge.cs`（仿 ItemKnowledge）：boss 名索引 + 数据来源抽象。来源接口 `IBossSource` 两个实现——`NativeBossSource`（现有硬编码原版 downed，兜底）+ `BossChecklistSource`（软依赖增强）；特性探测 `TryGetMod("BossChecklist")` 只做一次。
+     2. `BossChecklistSource`：在 `PostAddRecipes()` 里 `Call("GetBossInfoDictionary", Mod, "1.6")` → `Dictionary<string, Dictionary<string, object>>`；内层键 `key / modSource / displayName(LocalizedText) / progression(float) / downed(Func<bool>) / isBoss / isMiniboss / isEvent / npcIDs / spawnInfo(Func<LocalizedText>) / spawnItems / treasureBag(int) / relic(int) / dropRateInfo(List<DropRateInfo>) / loot(List<int>) / collectibles(List<int>)`。
+     3. `DropRateInfo`（`Terraria.GameContent.ItemDropRules`）字段：`itemId / stackMin / stackMax / dropRate(float 0~1) / conditions(List<IItemDropRuleCondition>)`。掉率渲染 `dropRate×100%`；条件文案用 `cond.GetConditionDescription()`（不手写枚举白名单）。
+     4. boss 名解析：别名 = `displayName.Value`（当前语言名）+ `key`（内部名），精确 + 前缀模糊匹配（复用 ItemKnowledge 的匹配策略，但对象是 boss）。
+     5. 令牌 `[BOSS:名字]`：ChatService 加分发（仿 `[ITEM:]`），命中注入 boss 卡：名字 / 所属 mod / 是否击败 / 进度层级 / 掉落（物品名+掉率+条件，含 treasureBag/relic 标注）/ 召唤条件（spawnInfo）。
+     6. `GameState`「已击败 boss」改走 `BossKnowledge`（BC 有则全量含模组 boss、名字带所属 mod；无则回退硬编码）。
+     7. 调试命令 `/boss <名字>` 查单个 boss 卡、`/bossdown` 列已击败 boss。
+   - 怎么算完成：在装了 Boss Checklist + 至少一个模组 boss 的档里，问「XX 掉什么 / 打过没」能精确答出；`/bossdown` 能列出模组 boss；不装 Boss Checklist 时原版 boss 列表行为不变；`dotnet build` 0 错误 0 警告。
 
 2. 深海秘密剧情（人设文档远期）
