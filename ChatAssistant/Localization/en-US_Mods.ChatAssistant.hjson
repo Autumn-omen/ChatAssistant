@@ -36,6 +36,11 @@ Configs: {
 			Label: Wiki Api Base Url
 			Tooltip: ""
 		}
+
+		ModWikiMap: {
+			Label: Mod Wiki Map
+			Tooltip: ""
+		}
 	}
 }
 

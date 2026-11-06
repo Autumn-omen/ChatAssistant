@@ -36,10 +36,30 @@ namespace ChatAssistant.Content
         [DefaultValue("https://terraria.wiki.gg/zh/api.php")]
         public string WikiBaseUrl = "https://terraria.wiki.gg/zh/api.php";
 
+        // 多 wiki 路由表：一条「内部mod名=wiki api.php 地址」，多条用 ; 分隔。例：CalamityMod=https://calamitymod.wiki.gg/api.php
+        [DefaultValue("")]
+        public string ModWikiMap = "";
+
         public string GetEffectiveApiKey()
         {
             if (!string.IsNullOrWhiteSpace(ApiKey)) return ApiKey.Trim();
             return Environment.GetEnvironmentVariable("DEEPSEEK_API_KEY")?.Trim() ?? "";
+        }
+
+        // 解析 ModWikiMap：按内部 mod 名（OrdinalIgnoreCase）找对应 wiki 地址，没配返回 null
+        public string? GetModWikiUrl(string modName)
+        {
+            if (string.IsNullOrWhiteSpace(ModWikiMap)) return null;
+            foreach (var entry in ModWikiMap.Split(new[] { ';', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int eq = entry.IndexOf('=');
+                if (eq <= 0 || eq >= entry.Length - 1) continue;
+                string key = entry[..eq].Trim();
+                string url = entry[(eq + 1)..].Trim();
+                if (string.Equals(key, modName, StringComparison.OrdinalIgnoreCase))
+                    return url;
+            }
+            return null;
         }
     }
 }

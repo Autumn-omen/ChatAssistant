@@ -30,6 +30,7 @@ namespace ChatAssistant.Content
                 case "/bossdown": BossDown(); return true;
                 case "/drop": return Drop(arg(1));
                 case "/npcfind": return NpcFind(arg(1));
+                case "/wiki": return Wiki(arg(1));
                 case "/rebuild": Rebuild(); return true;
                 case "/quest": Quest(player); return true;
                 case "/milestone": return Milestone(arg(1), player);
@@ -155,6 +156,17 @@ namespace ChatAssistant.Content
             if (string.IsNullOrWhiteSpace(sub)) { Echo("用法：/npcfind <子串>"); return true; }
             var names = NpcKnowledge.FindNames(sub);
             Echo(names.Count > 0 ? $"含「{sub}」的名字（{names.Count}）：{string.Join("、", names)}" : $"没有名字含「{sub}」");
+            return true;
+        }
+
+        // /wiki <搜索词>：显示多 wiki 路由结果（检测到的 mod + 目标 URL）
+        private static bool Wiki(string query)
+        {
+            if (string.IsNullOrWhiteSpace(query)) { Echo("用法：/wiki <搜索词>"); return true; }
+            string? mod = WikiRouting.DetectMod(query);
+            string url = WikiRouting.ResolveWikiUrl(query);
+            Echo(mod != null ? $"「{query}」→ 检测到 mod「{mod}」" : $"「{query}」→ 未检测到唯一模组（原版/歧义）");
+            Echo($"路由 URL：{url}");
             return true;
         }
 

@@ -75,11 +75,12 @@ namespace ChatAssistant.Content
                 {
                     reply = await ResolveDropAsync(client, system, userMessage, sender, dropName);
                 }
-                // 检测到 wiki 令牌 → 检索 → 第二轮带资料（不再给指令，防循环）
+                // 检测到 wiki 令牌 → 路由到对应 wiki → 检索 → 第二轮带资料（不再给指令，防循环）
                 else if (TryParseWikiToken(reply, out string query))
                 {
+                    string wikiUrl = WikiRouting.ResolveWikiUrl(query);
                     string? wikiText = ChatAssistant.Wiki != null
-                        ? await ChatAssistant.Wiki.QueryAsync(query)
+                        ? await ChatAssistant.Wiki.QueryAsync(query, wikiUrl)
                         : null;
                     string wikiContext = wikiText != null
                         ? string.Format(PersonaTexts.WikiContextPrefix, query, wikiText)

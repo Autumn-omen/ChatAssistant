@@ -29,18 +29,16 @@
    - **参考实现（不依赖）**：Recipe Browser——配方读 `Main.recipe[]`，掉落读 `Main.ItemDropsDB.GetRulesForNPCID` + `IItemDropRule.ReportDroprates`。零依赖自己实现。
    - **名字解析层**：物品/NPC 多语言名（中文 `it.Name`、英文 `Lang` 查英文文化、内部名 `ModItem.Name`）→ 类型 ID 双向别名索引。只存内存不进 prompt；每次只注入命中项片段；一次最多查 N 个。汉化模组走 TML 本地化自动正确；译名与 LLM 记忆不一致靠英文/内部名 + 模糊匹配兜底。
    - **来源分工**：配方=内省（精确）、效果=内省 tooltip（精确）、掉落=内省（精确，`Main.ItemDropsDB`，boss 与普通怪通吃、含宝藏袋展开）、模组 boss 进度=Boss Checklist、攻略/背景文案=多 wiki（可配置 mod→wiki 表，来源暂搁置）+ LLM 兜底。
-   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省 ✅（c3245a6）→ ② Boss Checklist 软依赖 ✅（b1e4408）→ ③ 掉落内省 ✅ 施工完成、待游戏内验证（2026-11-06）→ ④ 多 wiki 路由（可配置表）。
+   - **施工顺序**：① 名字解析层 + 配方内省 + tooltip 效果内省 ✅（c3245a6）→ ② Boss Checklist 软依赖 ✅（b1e4408）→ ③ 掉落内省 ✅（70d65b6）→ ④ 多 wiki 路由 ✅ 施工完成、待游戏内验证（2026-11-06）。
 
-   **本轮 plan（第三块：掉落内省）—— ✅ 施工完成（2026-11-06），待游戏内验证**
-   - 做什么：让小鲸鲸精确答「任意怪/boss 掉什么、掉率多少」——用 `Main.ItemDropsDB` 内省（原版模组通吃、boss 与普通怪通吃、自动展开 boss 宝藏袋内容）；boss 掉落统一改走这里，`[BOSS:]` 删掉落段只留 boss 元信息。
-   - 怎么做（API 已用 BossChecklist BossTracker + ilspycmd 核对）：
-     1. 新增 `NpcKnowledge.cs`（仿 ItemKnowledge）：NPC 名索引（惰性构建——`Lang.GetNPCNameValue(type)` 中文名 + `NPCLoader.GetNPC(type).Name` 内部名 + 所属 mod），精确+前缀模糊匹配。
-     2. 掉落内省 `GetDrops(npcId)`：`Main.ItemDropsDB.GetRulesForNPCID(npcId, false)` 逐条 `rule.ReportDroprates(drops, new DropRateInfoChainFeed(1f))`；再把结果里的 boss 宝藏袋（`ItemID.Sets.BossBag[itemId]`）用 `GetRulesForItemID` 展开合并。渲染时跳过袋本身与硬币（`ItemID.Sets.CommonCoin`）。
-     3. 掉率渲染 `dropRate×100%`、条件 `cond.GetConditionDescription()`、堆叠 `×min~max`——从 `BossKnowledge.RenderDrops` 迁到 `NpcKnowledge`（唯一掉落渲染处，不重复）。
-     4. 令牌 `[DROP:怪物名]`：ChatService 加分发（仿 `[ITEM:]`/`[BOSS:]`），命中注入掉落卡。
-     5. `[BOSS:]` 瘦身：`BossEntry` 删 `DropRateInfo/Loot/TreasureBag/Relic` 字段与解析，`BuildBossCard` 删掉落/宝藏袋/圣物段，只留名字/所属 mod/是否击败/进度/召唤条件。
-     6. 指令重路由：`BossInstruction` 改为「boss 是否击败/进度/召唤 → [BOSS:]；boss 掉落 → [DROP:]」；新增 `DropInstruction`「怪/boss 掉落 → [DROP:怪物名]」；`WikiInstruction` 补「掉落用 [DROP:]」。
-     7. 调试命令 `/drop <怪物名>` 查掉落卡、`/npcfind <子串>` 找 NPC 名。
-   - 怎么算完成：问一个普通怪 + 一个 boss 的掉落能精确答出（boss 含宝藏袋内容）；`/drop` 出掉落卡；`[BOSS:]` 仍能答「打过没/怎么召唤」；`dotnet build` 0 错误 0 警告。
+   **本轮 plan（第四块：多 wiki 路由）—— ✅ 施工完成（2026-11-06），待游戏内验证**
+   - 做什么：让 `[WIKI:]` 检索按「搜索词属于哪个 mod」路由到对应 wiki（如 Calamity 物品/boss → Calamity wiki），没配到/歧义/原版 → 回退 vanilla 中文 wiki（当前行为）+ LLM 兜底。
+   - 怎么做：
+     1. 配置 `ChatAssistantConfig` 加 `ModWikiMap`（string，默认空）：格式 `内部mod名=wiki_api.php地址`，多条用 `;` 分隔；`GetModWikiUrl(modName)` 解析（OrdinalIgnoreCase）。
+     2. `WikiClient.QueryAsync` 改为接受 `baseUrl` 参数（默认 `WikiBaseUrl`），原搜索/摘要逻辑不变。
+     3. 新增 `WikiRouting.ResolveWikiUrl(query)`：用 Item/Npc/Boss 名字解析检测「唯一非原版 mod」——命中且表里配了该 mod → 该 mod 的 URL；否则 → vanilla URL。
+     4. ChatService 的 wiki 分支：`TryParseWikiToken` 后先 `ResolveWikiUrl(query)` 再 `QueryAsync(query, url)`。
+     5. 调试命令 `/wiki <搜索词>`：显示检测到的 mod + 路由到的 URL（便于核对内部 mod 名与路由，无需真实 wiki 即可验证检测）。
+   - 怎么算完成：配一条 `CalamityMod=https://...` 后，问 Calamity 物品/boss 攻略命中 Calamity wiki；不配/歧义/原版仍查 vanilla；`/wiki <名字>` 正确显示 mod 与 URL；`dotnet build` 0 错误 0 警告。
 
 2. 深海秘密剧情（人设文档远期）

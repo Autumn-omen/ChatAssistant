@@ -24,3 +24,4 @@
 | 2026-11-06 | 替换动画素材（8帧行走+坐姿+站姿，共10帧，去掉跳跃） | LOG.md · 替换动画素材 | a1dcbcd |
 | 2026-11-06 | 模组兼容第二块：Boss Checklist 软依赖（[BOSS:]令牌 + boss知识内省 + /boss /bossdown），游戏内验证通过 | LOG.md · 模组兼容第二块 | b1e4408 |
 | 2026-11-06 | 模组兼容第三块：掉落内省（[DROP:]令牌 + ItemDropsDB + /drop /npcfind），游戏内验证通过 | LOG.md · 模组兼容第三块 | 70d65b6 |
+| 2026-11-06 | 模组兼容第四块：多 wiki 路由（WikiRouting + ModWikiMap 配置 + /wiki），build 通过待游戏内验证 | LOG.md · 模组兼容第四块 | 待提交 |

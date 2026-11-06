@@ -26,9 +26,11 @@ namespace ChatAssistant.Content
         }
 
         // 一步检索：搜索 top1 → 取引言摘要（纯文本）。返回 null 表示没查到/失败/开关关闭。
-        public async Task<string?> QueryAsync(string query, CancellationToken cancellationToken = default)
+        // baseUrl 为 null 时用配置里的默认 vanilla wiki；多 wiki 路由时传具体 wiki 的 api.php 地址。
+        public async Task<string?> QueryAsync(string query, string? baseUrl = null, CancellationToken cancellationToken = default)
         {
             if (!ChatAssistantConfig.Get().EnableWiki) return null;
+            string url = baseUrl ?? ChatAssistantConfig.Get().WikiBaseUrl;
 
             var logger = ModContent.GetInstance<ChatAssistant>().Logger;
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -36,14 +38,14 @@ namespace ChatAssistant.Content
 
             try
             {
-                string? title = await SearchTopTitleAsync(query, cts.Token).ConfigureAwait(false);
+                string? title = await SearchTopTitleAsync(query, url, cts.Token).ConfigureAwait(false);
                 if (title == null)
                 {
                     logger.Info($"[Wiki] 搜索无结果: {query}");
                     return null;
                 }
 
-                string? extract = await GetExtractAsync(title, cts.Token).ConfigureAwait(false);
+                string? extract = await GetExtractAsync(title, url, cts.Token).ConfigureAwait(false);
                 if (extract != null)
                 {
                     logger.Info($"[Wiki] 命中: {title}");
@@ -61,9 +63,9 @@ namespace ChatAssistant.Content
         }
 
         // 搜索 top1 标题；无结果返回 null
-        private async Task<string?> SearchTopTitleAsync(string query, CancellationToken ct)
+        private async Task<string?> SearchTopTitleAsync(string query, string baseUrl, CancellationToken ct)
         {
-            string url = $"{ChatAssistantConfig.Get().WikiBaseUrl}?action=query&list=search" +
+            string url = $"{baseUrl}?action=query&list=search" +
                          $"&srsearch={Uri.EscapeDataString(query)}&srlimit=3&format=json";
             string raw = await GetStringAsync(url, ct).ConfigureAwait(false);
 
@@ -78,9 +80,9 @@ namespace ChatAssistant.Content
         }
 
         // 引言摘要（exintro + explaintext，已验证可返回纯文本）；无引言返回 null
-        private async Task<string?> GetExtractAsync(string title, CancellationToken ct)
+        private async Task<string?> GetExtractAsync(string title, string baseUrl, CancellationToken ct)
         {
-            string url = $"{ChatAssistantConfig.Get().WikiBaseUrl}?action=query&prop=extracts&exintro=1" +
+            string url = $"{baseUrl}?action=query&prop=extracts&exintro=1" +
                          $"&explaintext=1&redirects=1&titles={Uri.EscapeDataString(title)}&format=json";
             string raw = await GetStringAsync(url, ct).ConfigureAwait(false);
 

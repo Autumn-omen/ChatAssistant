@@ -15,7 +15,7 @@
 - 异步调 DeepSeek（OpenAI 兼容接口），中文回复
 - 查询层：玩家（坐标/群系/血魔/背包/装备/buff）、世界（时间/天气/月相/难度/boss/事件）、附近（NPC/怪物/掉落）
 - 会话管理：按角色存最近 10 轮历史（持久化，重启/重进世界保留）；全局通道「判断接话」（不接话零输出，叫「小鲸鱼」强制回应）
-- **游戏知识按需检索中文 wiki**（terraria.wiki.gg/zh）：LLM 不确定时输出 `[WIKI:搜索词]` 令牌 → 检索引言摘要 → 带资料二次回答；可开关
+- **游戏知识按需检索 wiki**（默认中文 terraria.wiki.gg/zh，可配置 `ModWikiMap` 按物品/boss 所属 mod 路由到对应模组 wiki）：LLM 不确定时输出 `[WIKI:搜索词]` 令牌 → 路由 → 检索引言摘要 → 带资料二次回答；可开关
 - **物品知识内省**：`[ITEM:物品名]` 令牌查物品合成/效果/用途，原版模组通吃；背包/装备物品带所属 mod 标注
 - **boss 知识内省（Boss Checklist 软依赖）**：`[BOSS:boss名]` 令牌查 boss 是否击败/进度/召唤条件，含已装模组的 boss；不装 Boss Checklist 时回退原版 boss 列表
 - **掉落内省**：`[DROP:怪物名]` 令牌查任意怪/boss 掉落与掉率（含 boss 宝藏袋内容），原版模组通吃
@@ -41,6 +41,7 @@
 - 模组兼容第一块：物品内省（合成/效果/用途）+ 名字解析 + `/item` `/find` 调试命令 ✅
 - 模组兼容第二块：Boss Checklist 软依赖（`[BOSS:]` 令牌答进度/召唤、`/boss` `/bossdown`、不装 BC 回退原版）✅
 - 模组兼容第三块：掉落内省（`[DROP:]` 令牌答任意怪/boss 掉落与掉率、`/drop` `/npcfind`、boss 宝藏袋展开）✅
+- 模组兼容第四块：多 wiki 路由（`[WIKI:]` 按物品/boss 所属 mod 路由、`ModWikiMap` 配置、`/wiki`）✅
 
 ## 如何构建
 
@@ -69,6 +70,7 @@ dotnet build
 | `/bossdown` | 列出已击败 boss（装了 Boss Checklist 含模组 boss） |
 | `/drop <怪物名>` | 查询怪/boss 掉落：名字解析 → 掉落 + 掉率（含 boss 宝藏袋内容） |
 | `/npcfind <子串>` | 查找名字含子串的 NPC（如 `/npcfind 史莱姆`） |
+| `/wiki <搜索词>` | 显示多 wiki 路由结果（检测到的 mod + 目标 URL） |
 | `/quest` | 显示当前委托 |
 | `/milestone <id>` | 触发指定成长里程碑（0-16） |
 

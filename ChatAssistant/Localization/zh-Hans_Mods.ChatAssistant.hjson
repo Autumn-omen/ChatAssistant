@@ -36,6 +36,11 @@ Configs: {
 			Label: Wiki 接口地址
 			// Tooltip: ""
 		}
+
+		ModWikiMap: {
+			// Label: Mod Wiki Map
+			// Tooltip: ""
+		}
 	}
 }
 

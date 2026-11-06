@@ -460,3 +460,22 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告；.tmod 已产出
 - 待游戏内人眼验证：问普通怪 + boss 掉落能精确答出（boss 含宝藏袋内容）；`/drop` 出掉落卡；`[BOSS:]` 仍答「打过没/怎么召唤」
+
+---
+
+## 2026-11-06 · 模组兼容第四块：多 wiki 路由 —— ✅ 施工完成，待游戏内验证
+
+### 做了什么
+- 新增 `WikiRouting.cs`：`[WIKI:搜索词]` 用 Item/Npc/Boss 名字解析检测「唯一非原版 mod」，命中则路由到该 mod 的 wiki，否则回退 vanilla
+- 配置 `ChatAssistantConfig.ModWikiMap`（string，默认空）：`内部mod名=wiki api.php 地址`，多条 `;` 分隔；`GetModWikiUrl` 解析（OrdinalIgnoreCase）
+- `WikiClient.QueryAsync` 改为接受 `baseUrl` 参数（默认 `WikiBaseUrl`）
+- ChatService 的 wiki 分支先 `ResolveWikiUrl` 再 `QueryAsync(query, url)`
+- 调试命令 `/wiki <搜索词>`：显示检测到的 mod + 路由 URL
+
+### 关键决策
+- 表「来源暂搁置」：默认只 vanilla，真实模组 wiki 地址由用户配置（不猜 URL）；检测只看「唯一非原版 mod」，多 mod 歧义/原版/未知都回退 vanilla
+- 配置用 string（`;` 分隔）而非 Dictionary——tModLoader 配置 UI 对 string 友好，且 ServerSide 单行可编辑
+
+### 验证
+- `dotnet build` 0 错误 0 警告；.tmod 已产出
+- 待游戏内人眼验证：`/wiki <模组物品/boss 名>` 显示检测到的 mod；配一条 `CalamityMod=...` 后问 Calamity 攻略命中 Calamity wiki；不配/原版仍查 vanilla
