@@ -25,4 +25,4 @@
 | 2026-11-06 | 模组兼容第二块：Boss Checklist 软依赖（[BOSS:]令牌 + boss知识内省 + /boss /bossdown），游戏内验证通过 | LOG.md · 模组兼容第二块 | b1e4408 |
 | 2026-11-06 | 模组兼容第三块：掉落内省（[DROP:]令牌 + ItemDropsDB + /drop /npcfind），游戏内验证通过 | LOG.md · 模组兼容第三块 | 70d65b6 |
 | 2026-11-06 | 模组兼容第四块：多 wiki 路由（WikiRouting + ModWikiMap 配置 + /wiki），游戏内验证通过 | LOG.md · 模组兼容第四块 | f4afabd |
-| 2026-11-06 | wiki 功能暂时隐藏（EnableWiki 默认关 + 不注入 wiki 指令），代码保留待后续改动 | LOG.md · wiki 功能暂时隐藏 | 待提交 |
+| 2026-11-06 | wiki 功能暂时隐藏（EnableWiki 默认关 + 不注入 wiki 指令），代码保留待后续改动 | LOG.md · wiki 功能暂时隐藏 | 92410c2 |
