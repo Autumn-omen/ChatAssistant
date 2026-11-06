@@ -11,44 +11,36 @@ namespace ChatAssistant.Content
     public class AssistantNPC : ModNPC
     {
         private float _walkDistance; // 累计行走距离，用于换帧
-        private int _sitTimer;       // 坐姿手势计时
 
         public override void SetStaticDefaults()
         {
-            // 26 帧：16 行走（帧 0-15）+ 8 坐姿手势（帧 16-23）+ 1 站立（帧 24）+ 1 跳跃（帧 25）
-            Main.npcFrameCount[Type] = 26;
+            // 10 帧：8 行走（帧 0-7）+ 1 坐姿（帧 8）+ 1 站立（帧 9）
+            Main.npcFrameCount[Type] = 10;
         }
 
         // 完全接管帧逻辑（NPCLoader.FindFrame 先跑原版、再跑本方法，这里覆盖为最终帧）：
-        // 跳跃（离地）→ 帧 25；行走 → 帧 0-15 循环；坐下 → 帧 16-23 手势循环；站立 → 帧 24。
+        // 行走 → 帧 0-7 循环；坐下 → 帧 8（静态）；站立 → 帧 9（跳跃也用它）。
         public override void FindFrame(int frameHeight)
         {
             // 朝向跟随移动方向：贴图朝右；实测 spriteDirection=1 时渲染翻转朝左，故向右取 -1、向左取 1
             if (NPC.velocity.X > 0f) NPC.spriteDirection = -1;
             else if (NPC.velocity.X < 0f) NPC.spriteDirection = 1;
 
-            if (NPC.velocity.Y != 0f && !NPC.noGravity)
-            {
-                NPC.frame.Y = 25 * frameHeight; // 跳跃帧
-                return;
-            }
-
             if (NPC.velocity.X != 0f)
             {
                 _walkDistance += Math.Abs(NPC.velocity.X);
-                int frame = (int)(_walkDistance / 2f) % 16; // 每走 ~2px 换一帧，16 帧循环
+                int frame = (int)(_walkDistance / 2f) % 8; // 每走 ~2px 换一帧，8 帧循环
                 NPC.frame.Y = frame * frameHeight;
                 return;
             }
 
-            if (NPC.ai[0] == 5f) // 坐下（townNPC 的 ai[0]==5 表示坐姿状态），手势缓慢循环
+            if (NPC.ai[0] == 5f) // 坐下（townNPC 的 ai[0]==5 表示坐姿状态），静态无手势循环
             {
-                _sitTimer++;
-                NPC.frame.Y = (16 + (_sitTimer / 24) % 8) * frameHeight;
+                NPC.frame.Y = 8 * frameHeight;
                 return;
             }
 
-            NPC.frame.Y = 24 * frameHeight; // 站立帧
+            NPC.frame.Y = 9 * frameHeight; // 站立帧（跳跃也用它）
         }
 
         public override void SetDefaults()
