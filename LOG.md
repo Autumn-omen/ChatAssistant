@@ -523,3 +523,24 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告
 - 游戏内人眼验证：用户确认完成
+
+---
+
+## 2026-12-01 · NPC 幸福度 + 原版入住 + 到达城镇门槛 + 铂金币修复 —— ✅ 游戏内验证通过
+
+### 做了什么
+- 生成改「完全原版入住」：删 `AssistantNPCSpawner.cs`，`CanTownNPCSpawn` → true；有空房即入住、死后原版自动复活
+- 幸福度：注册原版偏好（群系 海洋爱/雪原喜/沙漠厌；邻居 爱向导/喜欢其他所有城镇 NPC），点「幸福」栏显示自定义心情台词（`PersonaTexts.HappinessNotes`，当前 3 句占位，后续按用户文档替换）；**机制已搭好、文案待换**
+- 到达城镇门槛（用户实测要求）：新增 `AssistantNPC.IsArrivedInTown()`（存在非 homeless 的小鲸鱼才算到达），所有功能加门槛——每日交谈/送礼/冒险指南/探索奖励/boss 首杀奖励/里程碑/钓鱼里程碑，未到达一律不触发
+- 修复铂金币里程碑误触发：金币槽顺序 50=铂金/51=金/52=银/53=铜，原判定写 `inventory[53]`（铜）误触发，改 `inventory[50]`
+- 原版幸福度无「地狱」群系类别，「地狱最厌」暂无法表达（代码注释说明，待后续自定义台词方案再补）
+
+### 关键 API（ilspycmd 反编译核实）
+- `ModNPC.CanTownNPCSpawn(int numTownNPCs)`：默认 false，覆写 true 即「有空房入住」
+- `NPC.Happiness.SetBiomeAffection<T>(AffectionLevel)` / `.SetNPCAffection(int, AffectionLevel)`：`Terraria.ModLoader.NPCHappiness`；`AffectionLevel` 在 `Terraria.GameContent.Personalities`
+- 原版「幸福」栏：`currentShoppingSettings.HappinessReport != ""` 时显示，点击设 `npcChatText = HappinessReport`；在 `GetChat()` 里覆盖该字段即可换文案
+- 金币槽：`Player.inventory[50..53]` 从高到低（铂/金/银/铜）
+
+### 验证
+- `dotnet build` 0 错误 0 警告
+- 游戏内验证通过（用户确认）
