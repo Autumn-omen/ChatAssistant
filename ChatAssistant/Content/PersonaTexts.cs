@@ -263,12 +263,144 @@ namespace ChatAssistant.Content
             "不愧是你，这么快就把食材找齐了！快坐下，等我煮好饭第一个盛给你！",
         };
 
-        // 幸福度心情台词池（点「幸福」栏随机一句）。当前为占位文案，后续按用户文档替换。
-        public static readonly string[] HappinessNotes =
+        // ---------- 幸福度心情台词（点「幸福」栏；群系 + 邻居各独立随机一句）----------
+
+        public static readonly string[] HappinessOcean =
         {
-            "（占位）这里住着还挺舒服的呢～",
-            "（占位）这个家我很喜欢哦！",
-            "（占位）住在这里心情很不错～",
+            "海风咸咸的，好舒服……这里最像家啦！",
+            "听着海浪的声音，感觉整个人都放松下来了呢～",
+            "果然还是大海最好了！如果可以的话，我想一直住在这里！",
+            "这里的空气里都是熟悉的味道……嘿嘿，心情一下子就变好了！",
+            "有时候什么都不用做，只要听听海浪就很幸福啦～",
+        };
+
+        public static readonly string[] HappinessSnow =
+        {
+            "凉凉的，还挺喜欢～就是离海远了点，稍微有点想家。",
+            "雪花落在身上的感觉好奇妙呀……不过待久了还是会有点冷呢。",
+            "这里安静得让人很安心，偶尔来住几天也不错！",
+            "虽然没有大海，不过白茫茫的雪景也很漂亮呢～",
+            "要是能一边看雪，一边喝热乎乎的汤就好了！",
+        };
+
+        public static readonly string[] HappinessForest =
+        {
+            "这里的树木好多呀，感觉像是被大自然抱住了一样～",
+            "阳光透过树叶洒下来的样子真好看……心情也跟着变好了呢！",
+            "偶尔听见鸟叫声，总觉得这里特别有生气！",
+            "这里比想象中舒服多啦，就是没有海浪声有点可惜。",
+            "如果能在树荫下面睡个午觉，一定会很舒服吧？",
+        };
+
+        public static readonly string[] HappinessJungle =
+        {
+            "哇……这里的植物也太多了吧？稍微有点分不清方向了……",
+            "空气好潮湿呀，倒是让我想起了海底的感觉。",
+            "那些奇奇怪怪的植物看起来好危险……我、我只是有点好奇而已！",
+            "这里的虫子好多！它们不会偷偷爬到我身上吧？",
+            "虽然有点热闹过头了，不过绿色的景色还是挺漂亮的呢～",
+        };
+
+        public static readonly string[] HappinessDesert =
+        {
+            "好、好干……我的尾巴都要裂开了啦！下次搬家我们商量一下好不好？",
+            "这里连一滴水都找不到吗？呜……我真的快要变成鱼干了！",
+            "沙子钻得到处都是，连衣服里面也有……我受不了了啦！",
+            "太阳好晒！有没有什么地方能让我躲起来凉快一下呀？",
+            "我现在终于明白，为什么沙漠里看不到多少鱼了……",
+        };
+
+        public static readonly string[] HappinessUnderground =
+        {
+            "这里又热又吵，一点都不像深海……呜，我才没有哭呢！",
+            "为什么越往下面走越黑呀？我、我真的不害怕！",
+            "总觉得有什么东西在暗处盯着我……我们还是早点回去吧？",
+            "这里的空气闷闷的，好想马上跳进海水里洗个澡！",
+            "地面上明明那么宽敞，为什么大家要住在这种地方呀……",
+        };
+
+        public static readonly string[] HappinessCavern =
+        {
+            "滴答滴答的水声……听起来有点像洞穴里的水滴，可是还是好阴森呀！",
+            "这里的墙壁离我好近，感觉都快要喘不过气来了……",
+            "刚刚是不是有什么东西动了一下？我、我什么都没看见！",
+            "要是这里能再亮一点就好了……黑漆漆的真的很吓人。",
+            "我想回到外面去！至少那里还能看见天空嘛……",
+        };
+
+        public static readonly string[] HappinessHallow =
+        {
+            "这里亮晶晶的，好漂亮呀！就像海面上反射的阳光一样～",
+            "感觉这里充满了温柔的力量呢……待在这里心情特别好！",
+            "这些颜色好梦幻呀，像是走进了童话故事一样！",
+            "如果能在这里建一座小小的水池，一定会很漂亮吧？",
+            "这里的景色让我想起了阳光照进浅海的时候，真怀念呀～",
+        };
+
+        public static readonly string[] HappinessCorruption =
+        {
+            "这里的颜色好可怕……感觉连空气都变得黏糊糊的了。",
+            "总觉得这里散发着一股奇怪的气味……呜，鼻子好难受！",
+            "这些紫色的东西看起来一点也不友善，我们快走吧？",
+            "我不喜欢这里……连周围的声音都让人觉得不舒服。",
+            "这里真的不能再变回正常的样子了吗？看着好难过呀……",
+        };
+
+        public static readonly string[] HappinessCrimson =
+        {
+            "呜哇……这里看起来好可怕！我一点也不想知道那些东西是什么！",
+            "为什么地面看起来像活着一样呀？我、我想回家了……",
+            "这里的气味好奇怪，待久了感觉连呼吸都不舒服。",
+            "总觉得这里的每个角落都藏着危险……我们不要继续往前走了，好不好？",
+            "这地方实在是太诡异了！我宁愿去沙漠晒太阳……不对，沙漠也不要！",
+        };
+
+        public static readonly string[] HappinessNeighborGuide =
+        {
+            "向导先生懂的真的好多……每次找他请教都收获满满呢！",
+            "向导先生总是很耐心地回答我的问题，感觉特别可靠！",
+            "有向导先生在的话，就算遇到不懂的事情也不用太担心啦～",
+            "我昨天又去找向导先生聊天了！他还教了我一些有趣的小知识呢！",
+            "向导先生好像什么都知道……真想知道他脑袋里到底装了多少东西呀！",
+        };
+
+        public static readonly string[] HappinessNeighborOther =
+        {
+            "有邻居在，一个人也不会觉得孤单啦～",
+            "大家都在附近生活，感觉这里越来越像一个真正的家了呢！",
+            "偶尔和邻居们打打招呼，平凡的日子也会变得很开心！",
+            "有人陪伴的感觉真好呀……就算什么都不做也不会无聊呢！",
+            "不知道大家今天过得怎么样？等会儿去找他们聊聊天吧！",
+        };
+
+        public static readonly string[] HappinessNeighborNone =
+        {
+            "今天好安静呀……偶尔一个人待着也挺不错的呢。",
+            "大家都去哪儿了呀？突然感觉房子变得好空旷。",
+            "没有人打扰，正好可以安安静静地发会儿呆～",
+            "一个人也没关系的！我、我已经习惯啦……",
+            "不知道有没有人愿意陪我聊聊天呢？稍微有一点点无聊……",
+        };
+
+        public static string[] GetBiomeHappinessPool(string key) => key switch
+        {
+            "Ocean" => HappinessOcean,
+            "Snow" => HappinessSnow,
+            "Jungle" => HappinessJungle,
+            "Desert" => HappinessDesert,
+            "Underground" => HappinessUnderground,
+            "Cavern" => HappinessCavern,
+            "Hallow" => HappinessHallow,
+            "Corruption" => HappinessCorruption,
+            "Crimson" => HappinessCrimson,
+            _ => HappinessForest,
+        };
+
+        public static string[] GetNeighborHappinessPool(string key) => key switch
+        {
+            "Guide" => HappinessNeighborGuide,
+            "Other" => HappinessNeighborOther,
+            _ => HappinessNeighborNone,
         };
 
         // 成长里程碑专属台词（下标 = 里程碑 id）

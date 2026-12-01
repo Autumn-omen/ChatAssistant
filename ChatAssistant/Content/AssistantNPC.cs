@@ -89,6 +89,74 @@ namespace ChatAssistant.Content
             return false;
         }
 
+        // 找小鲸鱼的家（homeTile），找不到返回 (-1,-1)
+        private static (int x, int y) FindHomeTile()
+        {
+            for (int i = 0; i < Main.npc.Length; i++)
+            {
+                var npc = Main.npc[i];
+                if (npc.active && npc.type == ModContent.NPCType<AssistantNPC>() && !npc.homeless)
+                    return (npc.homeTileX, npc.homeTileY);
+            }
+            return (-1, -1);
+        }
+
+        // 群系 → 台词池键：用玩家 Zone 标志（与原版幸福度一致，按玩家当前位置判定）
+        private static string DetectBiomeByZone(Player p)
+        {
+            if (p.ZoneUnderworldHeight) return "Cavern"; // 地狱并入洞穴（文档无地狱池）
+            if (p.ZoneBeach) return "Ocean";
+            if (p.ZoneJungle) return "Jungle";
+            if (p.ZoneSnow) return "Snow";
+            if (p.ZoneDesert || p.ZoneUndergroundDesert) return "Desert";
+            if (p.ZoneHallow) return "Hallow";
+            if (p.ZoneCorrupt) return "Corruption";
+            if (p.ZoneCrimson) return "Crimson";
+
+            float tileY = p.position.Y / 16f;
+            if (tileY > Main.rockLayer) return "Cavern"; // 洞穴
+            if (tileY > Main.worldSurface) return "Underground"; // 地下
+            return "Forest";
+        }
+
+        // 25 格内邻居 → 台词池键（向导 / 其他 / 无）
+        private static string DetectNeighbor(int homeX, int homeY)
+        {
+            bool guide = false, other = false;
+            for (int i = 0; i < Main.npc.Length; i++)
+            {
+                var npc = Main.npc[i];
+                if (!npc.active || !npc.townNPC || npc.homeless) continue;
+                if (npc.type == ModContent.NPCType<AssistantNPC>()) continue;
+
+                int dx = npc.homeTileX - homeX;
+                int dy = npc.homeTileY - homeY;
+                if (dx * dx + dy * dy > 25 * 25) continue;
+
+                if (npc.type == NPCID.Guide) guide = true;
+                else other = true;
+            }
+            if (guide) return "Guide";
+            if (other) return "Other";
+            return "None";
+        }
+
+        // 幸福度报告：每次随机展示一种——群系台词（玩家 Zone）或 邻居台词（家 25 格内）
+        private static string ComposeHappinessNote(Player p)
+        {
+            var (hx, hy) = FindHomeTile();
+
+            if (Main.rand.Next(2) == 0)
+            {
+                var biomePool = PersonaTexts.GetBiomeHappinessPool(DetectBiomeByZone(p));
+                return biomePool[Main.rand.Next(biomePool.Length)];
+            }
+
+            string neighborKey = hx >= 0 ? DetectNeighbor(hx, hy) : "None";
+            var neighborPool = PersonaTexts.GetNeighborHappinessPool(neighborKey);
+            return neighborPool[Main.rand.Next(neighborPool.Length)];
+        }
+
         // 开场台词池（ChatByLevel / 天气池）已集中到 PersonaTexts
 
         public override string GetChat()
@@ -117,9 +185,9 @@ namespace ChatAssistant.Content
             else if (!Main.dayTime) pool = PersonaTexts.ChatNight;
             else pool = PersonaTexts.ChatByLevel[GetCurrentLevel(p)];
 
-            // 幸福度：已到达城镇（有房）时，把原版幸福度报告覆盖为自定义心情台词（随机占位，后续按文档替换）
+            // 幸福度：已到达城镇（有房）时，覆盖原版报告为「群系台词 + 邻居台词」各随机一句
             if (IsArrivedInTown())
-                p.currentShoppingSettings.HappinessReport = PersonaTexts.HappinessNotes[Main.rand.Next(PersonaTexts.HappinessNotes.Length)];
+                p.currentShoppingSettings.HappinessReport = ComposeHappinessNote(p);
 
             return pool[Main.rand.Next(pool.Length)];
         }
