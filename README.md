@@ -46,6 +46,24 @@
 - 模组兼容第四块：多 wiki 路由（`[WIKI:]` 按物品/boss 所属 mod 路由、`ModWikiMap` 配置、`/wiki`）✅
 - NPC 幸福度 + 原版入住 + 到达城镇门槛 + 铂金币里程碑修复 ✅
 
+## 安装（直接装 .tmod）
+
+1. 到 [Releases](https://github.com/Autumn-omen/ChatAssistant/releases) 下载最新的 `ChatAssistant.tmod`
+2. 放入 `Documents/My Games/Terraria/tModLoader/Mods/` 文件夹
+3. 启动 tModLoader，在「模组」列表里启用「哦，鲸鲸」
+4. 进世界建一间空房，小鲸鱼就会入住
+
+## API 配置（必做）
+
+小鲸鱼的回复靠 DeepSeek 大模型，需要先填一次 API Key：
+
+1. 游戏内：`设置 → Mod 配置 → 聊天助手`
+2. 填 `ApiKey`（DeepSeek API Key；也可以用环境变量 `DEEPSEEK_API_KEY`）
+3. `BaseEndpoint` / `Model` 默认就是 DeepSeek 官方，一般不用改
+4. 想开 wiki 检索就把 `EnableWiki` 设为开
+
+**联机时谁填 Key？** 配置是服务端共享（ServerSide）：**只有主机（开房的人）需要填 API Key，加入的玩家不用填**——所有 LLM 请求都在服务器集中调用，一份 Key 全房共用。
+
 ## 如何构建
 
 ```bash
