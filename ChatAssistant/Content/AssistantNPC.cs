@@ -1,5 +1,6 @@
 using System;
 using Terraria;
+using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -16,6 +17,20 @@ namespace ChatAssistant.Content
         {
             // 10 帧：8 行走（帧 0-7）+ 1 坐姿（帧 8）+ 1 站立（帧 9）
             Main.npcFrameCount[Type] = 10;
+
+            // 幸福度偏好：群系（海洋爱 / 雪原喜 / 沙漠厌）+ 邻居（爱向导 / 喜欢其他所有城镇 NPC）。
+            // 原版幸福度没有「地狱」群系类别，故「地狱最厌」暂无法表达（见 TASKS）。
+            NPC.Happiness
+                .SetBiomeAffection<OceanBiome>(AffectionLevel.Love)
+                .SetBiomeAffection<SnowBiome>(AffectionLevel.Like)
+                .SetBiomeAffection<DesertBiome>(AffectionLevel.Dislike)
+                .SetNPCAffection(NPCID.Guide, AffectionLevel.Love);
+            for (int i = 0; i < NPCLoader.NPCCount; i++)
+            {
+                if (i == Type || i == NPCID.Guide) continue;
+                if (!NPCID.Sets.ActsLikeTownNPC[i]) continue;
+                NPC.Happiness.SetNPCAffection(i, AffectionLevel.Like);
+            }
         }
 
         // 完全接管帧逻辑（NPCLoader.FindFrame 先跑原版、再跑本方法，这里覆盖为最终帧）：
@@ -58,6 +73,22 @@ namespace ChatAssistant.Content
             NPC.knockBackResist = 0.5f;
         }
 
+        // 完全原版入住：任何玩家只要有一间空房即可入住（无额外条件），死亡后由原版自动复活
+        public override bool CanTownNPCSpawn(int numTownNPCs) => true;
+
+        // 小鲸鱼是否已「到达城镇」：存在一个非 homeless（有住房）的小鲸鱼 NPC。
+        // 所有功能（好感/委托/里程碑/奖励/幸福度）都以此为门槛。
+        public static bool IsArrivedInTown()
+        {
+            for (int i = 0; i < Main.npc.Length; i++)
+            {
+                var npc = Main.npc[i];
+                if (npc.active && npc.type == ModContent.NPCType<AssistantNPC>() && !npc.homeless)
+                    return true;
+            }
+            return false;
+        }
+
         // 开场台词池（ChatByLevel / 天气池）已集中到 PersonaTexts
 
         public override string GetChat()
@@ -86,6 +117,10 @@ namespace ChatAssistant.Content
             else if (!Main.dayTime) pool = PersonaTexts.ChatNight;
             else pool = PersonaTexts.ChatByLevel[GetCurrentLevel(p)];
 
+            // 幸福度：已到达城镇（有房）时，把原版幸福度报告覆盖为自定义心情台词（随机占位，后续按文档替换）
+            if (IsArrivedInTown())
+                p.currentShoppingSettings.HappinessReport = PersonaTexts.HappinessNotes[Main.rand.Next(PersonaTexts.HappinessNotes.Length)];
+
             return pool[Main.rand.Next(pool.Length)];
         }
 
@@ -108,6 +143,12 @@ namespace ChatAssistant.Content
         {
             Player p = Main.LocalPlayer;
             if (p == null || !p.active) return;
+
+            if (!IsArrivedInTown())
+            {
+                Main.npcChatText = "（小鲸鱼还没安顿好呢……等她有了家再来找她吧～）";
+                return;
+            }
 
             if (firstButton)
             {

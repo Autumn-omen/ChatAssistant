@@ -107,6 +107,7 @@ namespace ChatAssistant.Content
         // 每日首次交谈 +1（点开对话框 / 全局聊天得到回应，任一触发，按游戏日去重）
         public static void TryDailyChat(Player player)
         {
+            if (!AssistantNPC.IsArrivedInTown()) return; // 未到达城镇（无房）不计每日交谈
             var world = ModContent.GetInstance<FriendshipWorld>();
             var data = world.GetData(player.name);
             int day = world.worldDay;
@@ -122,6 +123,7 @@ namespace ChatAssistant.Content
         // FriendshipEvents.OnKill 对每个在线玩家调用，bossRewarded 集合去重。
         public static void TryBossReward(Player player, int bossType)
         {
+            if (!AssistantNPC.IsArrivedInTown()) return; // 未到达城镇（无房）不发 boss 首杀奖励
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             // 双子魔眼两只归一为一个（只奖励/台词一次）
             if (bossType == NPCID.Spazmatism) bossType = NPCID.Retinazer;
@@ -135,6 +137,7 @@ namespace ChatAssistant.Content
         // 首次探索区域 +3：biomeRewarded 集合去重
         public static void TryBiomeReward(Player player, int biomeId)
         {
+            if (!AssistantNPC.IsArrivedInTown()) return; // 未到达城镇（无房）不发探索奖励
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(player.name);
             if (!data.biomeRewarded.Add(biomeId)) return;
             AddFriendship(player, BiomeAmount, PersonaTexts.NotesBiome);

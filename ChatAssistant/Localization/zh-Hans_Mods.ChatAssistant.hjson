@@ -57,6 +57,11 @@ NPCs: {
 			// HateCrowded: 我讨厌这么拥挤。
 			// LikeNPC_Princess: 我喜欢 {NPCName}。
 			// Princess_LovesNPC: 我喜欢 {NPCName}。
+			// LikeNPC: 我喜欢{NPCName}。
+			// LoveNPC: 我非常喜欢{NPCName}。
+			// DislikeBiome: 我不喜欢{BiomeName}。
+			// LikeBiome: 我喜欢{BiomeName}。
+			// LoveBiome: 我非常喜欢{BiomeName}。
 		}
 	}
 }

@@ -263,6 +263,14 @@ namespace ChatAssistant.Content
             "不愧是你，这么快就把食材找齐了！快坐下，等我煮好饭第一个盛给你！",
         };
 
+        // 幸福度心情台词池（点「幸福」栏随机一句）。当前为占位文案，后续按用户文档替换。
+        public static readonly string[] HappinessNotes =
+        {
+            "（占位）这里住着还挺舒服的呢～",
+            "（占位）这个家我很喜欢哦！",
+            "（占位）住在这里心情很不错～",
+        };
+
         // 成长里程碑专属台词（下标 = 里程碑 id）
         public static readonly string[] MilestoneNotes =
         {

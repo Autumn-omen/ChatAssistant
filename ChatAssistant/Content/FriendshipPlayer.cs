@@ -73,6 +73,7 @@ namespace ChatAssistant.Content
         // 成长里程碑：检测首个达成项 → 联机发包 / 单机直接触发（服务器 milestones 权威去重）
         private void CheckMilestones(Player p)
         {
+            if (!AssistantNPC.IsArrivedInTown()) return; // 未到达城镇（无房）不触发里程碑
             int? id = DetectMilestone(p);
             if (id == null) return;
             localMilestones.Add(id.Value);
@@ -95,7 +96,7 @@ namespace ChatAssistant.Content
             (p => HasMiscItem(p, 0), FriendshipSystem.MilestonePet),
             (p => p.dead, FriendshipSystem.MilestoneFirstDeath),
             (p => p.statLifeMax >= 405, FriendshipSystem.MilestoneLifeFruit),
-            (p => p.inventory[53] != null && p.inventory[53].stack >= 1, FriendshipSystem.MilestonePlatinum),
+            (p => p.inventory[50] != null && p.inventory[50].stack >= 1, FriendshipSystem.MilestonePlatinum), // 50=铂金币槽（53 是铜币槽）
             (p => HasItemType(p, ItemID.LifeCrystal), FriendshipSystem.MilestoneLifeCrystal),
             (p => HasMagicBook(p), FriendshipSystem.MilestoneMagicBook),
             (p => HasSeafood(p), FriendshipSystem.MilestoneSeafood),
@@ -160,6 +161,7 @@ namespace ChatAssistant.Content
         // 首次钓到鱼（TML 本地客户端 hook）
         public override void ModifyCaughtFish(Item fish)
         {
+            if (!AssistantNPC.IsArrivedInTown()) return; // 未到达城镇（无房）不触发钓鱼里程碑
             if (localMilestones.Contains(FriendshipSystem.MilestoneFish)) return;
             localMilestones.Add(FriendshipSystem.MilestoneFish);
 
