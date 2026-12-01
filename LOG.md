@@ -544,3 +544,22 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告
 - 游戏内验证通过（用户确认）
+
+---
+
+## 2026-12-01 · 幸福度心情台词落实（10 群系 + 3 邻居，随机展示一种）—— ✅ 游戏内验证通过
+
+### 做了什么
+- 用用户提供的《泰拉瑞亚NPC心情台词.txt》替换 `PersonaTexts.HappinessNotes` 占位：10 个群系池（海洋/雪原/森林/丛林/沙漠/地下/洞穴/神圣/腐化/猩红）×5 句 + 3 类邻居池（向导/其他/无）×5 句
+- 群系判定改为**玩家 Zone 标志**（与原版幸福度一致）：`ZoneBeach/ZoneSnow/ZoneDesert/ZoneJungle/ZoneHallow/ZoneCorrupt/ZoneCrimson/ZoneUnderworldHeight` + 深度（地下/洞穴）
+- 邻居判定：家 25 格内的城镇 NPC（向导优先，其余归「其他」，都没有归「无」）
+- 显示：点「幸福」每次随机展示一种——群系台词 或 邻居台词（不叠加）
+- 台词源文件复制进仓库 `人设/泰拉瑞亚NPC心情台词.txt`
+
+### 关键点
+- 原版幸福度群系判定是「玩家当前 Zone 标志」，不是扫 NPC 房子方块；之前扫 5×5 方块的土办法误判，已删
+- TML 1.4.4 `Tile` API：`tile.HasTile`（替代 `active()`）、`tile.TileType`（替代 `type`）
+
+### 验证
+- `dotnet build` 0 错误 0 警告
+- 游戏内验证通过（用户确认）
