@@ -563,3 +563,21 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告
 - 游戏内验证通过（用户确认）
+
+---
+
+## 2026-12-01 · 中英双语（跟随游戏语言）—— ✅ 游戏内验证通过
+
+### 做了什么
+- `PersonaTexts.cs` 整体改造成双语：每句台词/每段 prompt 都有中英双版本，运行时按 `Language.ActiveCulture.Name != "zh-Hans"` 选英文（除简体中文外一律英文）
+- 覆盖：开场白（4 档×8 + 7 天气池）、好感提示（4 类×5）、羁绊（3）、里程碑（17）、boss（19）、幸福度（10 群系+3 邻居）、装备吐槽（5）、全部 LLM prompt（BasePrompt/各类指令/LevelPersona/上下文模板）
+- 对外接口不变：`PersonaTexts.X` 由字段改属性、访问方式相同，其余代码零改动
+- 英文由 Claude 翻译，风格贴近小鲸鱼人设（tsundere/软萌语气）
+
+### 关键点
+- 语言判定 `Language.ActiveCulture`（Terraria.Localization）；简体中文 `zh-Hans`，其余语言一律英文
+- 联机时 LLM 回复语言跟着主机游戏语言走（prompt 在服务器端拼）；固定台词（GetChat 等）在客户端按各自语言
+
+### 验证
+- `dotnet build` 0 错误 0 警告
+- 游戏内验证通过（用户确认）
