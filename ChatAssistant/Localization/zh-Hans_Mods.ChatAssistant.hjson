@@ -2,16 +2,6 @@ Configs: {
 	ChatAssistantConfig: {
 		DisplayName: 哦，鲸鲸配置
 
-		BaseEndpoint: {
-			Label: 接口地址
-			// Tooltip: ""
-		}
-
-		ApiKey: {
-			Label: API Key
-			// Tooltip: ""
-		}
-
 		Model: {
 			Label: 模型
 			// Tooltip: ""
@@ -40,6 +30,20 @@ Configs: {
 		ModWikiMap: {
 			// Label: Mod Wiki Map
 			// Tooltip: ""
+		}
+	}
+
+	ChatAssistantLocalConfig: {
+		DisplayName: 哦，鲸鲸配置（本机）
+
+		BaseEndpoint: {
+			Label: 接口地址（本机）
+			Tooltip: 仅本机生效，不联机同步
+		}
+
+		ApiKey: {
+			Label: API Key（本机）
+			Tooltip: 仅存本机，不联机同步；独立服务器请用环境变量 DEEPSEEK_API_KEY
 		}
 	}
 }

@@ -31,10 +31,10 @@ namespace ChatAssistant.Content
             CancellationToken cancellationToken = default)
         {
             var config = ChatAssistantConfig.Get();
-            var apiKey = config.GetEffectiveApiKey();
+            var (apiKey, endpoint) = ChatAssistantLocalConfig.GetCredentials();
             if (string.IsNullOrWhiteSpace(apiKey))
             {
-                throw new InvalidOperationException("未配置 DeepSeek API key（mod 配置或环境变量 DEEPSEEK_API_KEY）");
+                throw new InvalidOperationException("未配置 DeepSeek API key（本机配置或环境变量 DEEPSEEK_API_KEY）");
             }
 
             // messages：system + 历史 + 当前用户消息
@@ -51,7 +51,7 @@ namespace ChatAssistant.Content
             var payload = new { model = config.Model, messages = messages.ToArray() };
             var body = JsonSerializer.Serialize(payload, SerializerOptions);
 
-            var request = new HttpRequestMessage(HttpMethod.Post, config.BaseEndpoint)
+            var request = new HttpRequestMessage(HttpMethod.Post, endpoint)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
             };
@@ -60,7 +60,7 @@ namespace ChatAssistant.Content
             var logger = ModContent.GetInstance<ChatAssistant>().Logger;
             if (config.EnableVerboseLogging)
             {
-                logger.Info($"[DeepSeek] model={config.Model} endpoint={config.BaseEndpoint}");
+                logger.Info($"[DeepSeek] model={config.Model} endpoint={endpoint}");
                 logger.Info($"[DeepSeek] system={systemPrompt}");
                 logger.Info($"[DeepSeek] user={userPrompt}");
             }

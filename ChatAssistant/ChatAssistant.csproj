@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
-	<Import Project="C:/Users/不诜/Documents/My Games/Terraria/tModLoader/ModSources/tModLoader.targets" />
+	<PropertyGroup>
+		<!-- tModLoader 安装目录（含 tMLMod.targets）。默认本机 Steam 路径，可用 -p:TMLInstallPath=<目录> 覆盖 -->
+		<TMLInstallPath Condition="'$(TMLInstallPath)' == ''">D:/steam/steamapps/common/tModLoader</TMLInstallPath>
+	</PropertyGroup>
+	<Import Project="$(TMLInstallPath)/tMLMod.targets" />
 	<PropertyGroup>
 		<AssemblyName>ChatAssistant</AssemblyName>
 		<LangVersion>latest</LangVersion>

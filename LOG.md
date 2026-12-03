@@ -581,3 +581,25 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告
 - 游戏内验证通过（用户确认）
+
+---
+
+## 2026-12-03 · 本机 API 密钥配置（密钥/地址本机化 + 遮挡输入 + 同组解析）—— ✅ 游戏内验收通过
+
+### 做了什么
+- 密钥与 API 地址从 ServerSide 共享配置移出，改存本机 ClientSide 配置（新增 `ChatAssistantLocalConfig`），不再随联机同步给客户端
+- 自定义输入控件：`LocalConfigTextElement`（基类）+ `ApiKeyElement`（密钥 • 遮挡、非编辑态只显示状态、右键清除）+ `EndpointElement`（地址点击全选 + 高亮 + 首次输入/粘贴替换选区）
+- 凭据「同组解析」`GetCredentials()`：一次返回 (ApiKey, Endpoint) 一组——优先本机配置，本机未填 Key 回退环境变量（`DEEPSEEK_API_KEY` / `DEEPSEEK_API_ENDPOINT`），避免密钥发往另一来源的地址
+- 旧版升级提示：检测旧 ServerSide 配置的非空 ApiKey，`ModPlayer.OnEnterWorld`（房主界面可见）提示轮换，不读取/显示旧值
+- 独立服务器走环境变量入口；`ChatAssistant.csproj` 用可配置 `TMLInstallPath`（默认本机 Steam 路径，可 `-p:` 覆盖）
+- 说明文档：`description.txt` 注明 wiki 默认关闭；工坊说明用本机配置页中文名、写清凭据读取顺序与「开房前保存」
+
+### 关键点
+- `ConfigScope.ClientSide` 不参与网络同步（只有 ServerSide 同步）；`ModContent.GetInstance<T>` 返回进程单例，服务端进程读到房主本机保存的配置
+- `UIElement.LeftClick` 默认向上传播点击事件；原生输入框不传播——自定义控件勿调 `base.LeftClick`，否则干扰配置页焦点
+- tModLoader 文本框 `UIFocusInputTextField`/`UIInputTextField` 是 internal，用公开 API（`Main.GetInputText`/`PlayerInput.WritingText`/`Main.instance.HandleIME`/`Main.clrInput`）自建
+- `Main.dedServ` == `Main.netMode == NetmodeID.Server`（=2 专用服务器）；Host&Play 主机是 `MultiplayerClient`（=1）
+
+### 验证
+- `dotnet build` 0 错误 0 警告、`.tmod` 打包成功；默认路径 + 覆盖路径双验证
+- 游戏内验收通过（用户确认）：房主开房前保存占位密钥/地址、访客留空，双方提问均收到测试回复且房主端两次鉴权匹配；访客界面看不到房主密钥；密钥遮挡/更换/清除；地址全选编辑保存；旧版升级提示；独服环境变量

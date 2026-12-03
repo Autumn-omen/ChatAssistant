@@ -20,6 +20,7 @@
 - 模组兼容四块 ✅ 游戏内验证通过（① 名字解析+配方+tooltip `c3245a6` · ② Boss Checklist 软依赖 `b1e4408` · ③ 掉落内省 `70d65b6` · ④ 多 wiki 路由 `f4afabd`）
 - wiki 功能暂时隐藏 ✅（`92410c2`，EnableWiki 默认关、不注入指令，代码/配置/调试命令 `/wiki` 保留）
 - 关掉好感度常驻显示 ✅（`0340044`，移除 ShowFriendship 与 EventShowFriendship）
+- 本机 API 密钥配置 ✅（2026-12-03）：密钥/地址移出联机共享配置、存本机 ClientSide；密钥遮挡输入 + 地址全选编辑；凭据同组解析（本机优先→环境变量回退）；旧版升级轮换提示；独服环境变量；构建路径可移植（TMLInstallPath）
 
 ---
 

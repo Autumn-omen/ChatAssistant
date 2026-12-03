@@ -2,16 +2,6 @@ Configs: {
 	ChatAssistantConfig: {
 		DisplayName: Chat Assistant Config
 
-		BaseEndpoint: {
-			Label: Base Endpoint
-			Tooltip: ""
-		}
-
-		ApiKey: {
-			Label: Api Key
-			Tooltip: ""
-		}
-
 		Model: {
 			Label: Model
 			Tooltip: ""
@@ -40,6 +30,20 @@ Configs: {
 		ModWikiMap: {
 			Label: Mod Wiki Map
 			Tooltip: ""
+		}
+	}
+
+	ChatAssistantLocalConfig: {
+		DisplayName: Chat Assistant Config (Local)
+
+		BaseEndpoint: {
+			Label: Base Endpoint (Local)
+			Tooltip: Local only, not synced in multiplayer
+		}
+
+		ApiKey: {
+			Label: Api Key (Local)
+			Tooltip: Stored locally only, not synced; dedicated server uses DEEPSEEK_API_KEY env var
 		}
 	}
 }
