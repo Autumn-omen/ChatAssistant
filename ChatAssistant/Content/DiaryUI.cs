@@ -426,7 +426,7 @@ namespace ChatAssistant.Content
             DiaryEntry? entry = FindEntry(_selectedId);
             if (entry == null)
             {
-                list.Add(new UIText(DiaryStrings.Locked, 0.9f) { ShadowColor = Color.Transparent, TextOriginX = 0f });
+                list.Add(new UIText(DiaryStrings.Locked, 0.9f) { TextColor = new Color(64, 60, 56), ShadowColor = Color.Transparent, TextOriginX = 0f });
                 _pendingScroll = -1f;
                 return;
             }
