@@ -40,7 +40,7 @@ namespace ChatAssistant.Content
             return list;
         }
 
-        private static Dictionary<int, float> LoadScroll(TagCompound tag)
+        private static Dictionary<int, float> LoadScroll(TagCompound tag, bool unlocked, HashSet<int> revealed)
         {
             var dict = new Dictionary<int, float>();
             if (tag.TryGet("diaryScroll", out List<TagCompound> list))
@@ -48,10 +48,12 @@ namespace ChatAssistant.Content
                 {
                     int id = t.GetInt("id");
                     float f = t.GetFloat("f");
-                    // 读取存档时过滤无效项：篇目 id 越界 / 比例非有限或越界
+                    // 与 SetScroll 同一套规则：已解锁 + 编号有效 + 已公开 + 比例有限且在 [0,1]，否则过滤
+                    if (!unlocked) continue;
                     if (id < 0 || id >= DiaryContent.Entries.Length) continue;
+                    if (!revealed.Contains(id)) continue;
                     if (!float.IsFinite(f) || f < 0f || f > 1f) continue;
-                    dict[id] = Math.Clamp(f, 0f, 1f);
+                    dict[id] = f;
                 }
             return dict;
         }
@@ -111,7 +113,8 @@ namespace ChatAssistant.Content
             d.diaryRevealed = new HashSet<int>(tag.TryGet("diaryRevealed", out List<int> dr) ? dr : new List<int>());
             d.diaryRead = new HashSet<int>(tag.TryGet("diaryRead", out List<int> dd) ? dd : new List<int>());
             d.diaryLastEntry = tag.TryGet("diaryLastEntry", out int dle) ? dle : -1;
-            d.diaryScroll = LoadScroll(tag);
+            // 先载入解锁状态与已公开篇目，再据此校验书签（同一套规则）
+            d.diaryScroll = LoadScroll(tag, d.diaryUnlocked, d.diaryRevealed);
             if (tag.TryGet("history", out List<TagCompound> hist))
                 foreach (var t in hist)
                     d.history.Add((t.GetString("r"), t.GetString("c")));

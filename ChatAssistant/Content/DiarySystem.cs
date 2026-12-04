@@ -101,19 +101,24 @@ namespace ChatAssistant.Content
 
         public static void SetScroll(Player p, int id, float fraction)
         {
-            if (!float.IsFinite(fraction)) return; // 非有限数值拒绝
-            fraction = Math.Clamp(fraction, 0f, 1f);
+            // 统一校验：无效比例（非有限或越界）直接忽略、保留已有书签，不做夹取覆盖
+            if (!float.IsFinite(fraction) || fraction < 0f || fraction > 1f) return;
+
             if (Main.netMode == NetmodeID.MultiplayerClient)
             {
                 var mp = p.GetModPlayer<FriendshipPlayer>();
-                if (!mp.clientDiaryRevealed.Contains(id)) return; // 仅已公开篇目
+                if (!mp.clientDiaryUnlocked) return;                                // 未获阅读权限
+                if (id < 0 || id >= DiaryContent.Entries.Length) return;            // 篇目编号无效
+                if (!mp.clientDiaryRevealed.Contains(id)) return;                   // 未公开
                 mp.clientDiaryScroll[id] = fraction; // 乐观更新，服务器随后同步
                 ChatAssistant.SendDiaryScroll(id, fraction);
             }
             else
             {
                 var data = ModContent.GetInstance<FriendshipWorld>().GetData(p.name);
-                if (!data.diaryRevealed.Contains(id)) return; // 仅已公开篇目
+                if (!data.diaryUnlocked) return;
+                if (id < 0 || id >= DiaryContent.Entries.Length) return;
+                if (!data.diaryRevealed.Contains(id)) return;
                 data.diaryScroll[id] = fraction;
             }
         }
