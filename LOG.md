@@ -759,3 +759,18 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告、`.tmod` 打包成功；六张图资产名均在 .tmod 内（字节流 grep 探测）。
 - **游戏内未测**（本环境无法进游戏、无截图/操作通道）：六图实际位置与段落顺序、窄窗口/不同 UI 缩放下的图片完整与可读性、切篇返回后的书签恢复，均待用户/Codex 复验。
+
+---
+
+## 2026-12-04 · 日记配图 ImmediateLoad 修复 —— 构建通过，游戏内未测
+
+### 背景
+Codex 复核 `01da71f` 指出：`BuildBody` 用默认异步模式请求纹理并立即取 `.Value`，冷启动首次翻到未加载的图可能取到透明占位纹理；`DiaryImageElement` 按占位尺寸定高且持续绘制同一纹理，真实图片加载后本页无法自行更新。
+
+### 修订
+- `DiaryUI.BuildBody` 请求配图改 `ModContent.Request<Texture2D>(img.Asset, AssetRequestMode.ImmediateLoad)`（新增 `using ReLogic.Content;`），同步取真实纹理后再构造元素计算宽高，六张图共用这一处。
+- 顺手修正 `DiaryContent` 里 `DiaryImage` 注释的「-1 = 标题后」说明（循环只处理非负块号、六图均非负），改为「块序号从 0 起」。
+
+### 验证
+- `dotnet build` 0 错误 0 警告、`.tmod` 打包成功。
+- **游戏内未测**（本环境无法进游戏）：重启客户端后首次打开带图篇停留原页即见比例正确的插画、切篇返回后的书签恢复，均待用户实测。
