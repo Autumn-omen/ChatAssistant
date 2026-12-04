@@ -603,3 +603,27 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告、`.tmod` 打包成功；默认路径 + 覆盖路径双验证
 - 游戏内验收通过（用户确认）：房主开房前保存占位密钥/地址、访客留空，双方提问均收到测试回复且房主端两次鉴权匹配；访客界面看不到房主密钥；密钥遮挡/更换/清除；地址全选编辑保存；旧版升级提示；独服环境变量
+
+---
+
+## 2026-12-04 · 日记第一版（独立窗口 + 好感度/委托绑定公开）—— 施工完成，待游戏内验证
+
+### 做了什么
+- 新增独立覆盖式窗口「日记」（类似 Boss Checklist 的 boss 列表）：`DiaryUI.cs`（`DiaryUISystem : ModSystem` 管 UserInterface/快捷键/Esc/输入阻断 + `DiaryUIState` 窗口 + `DiaryEntryElement` 目录项）
+- 窗口布局：标题栏（标题 + 关闭）+ 左「目录」（已公开篇目，未读带「新」标记）+ 右「纸色正文」（标题 + 段落/补记，可滚动）；窄屏（screenWidth<1000）切「正文/目录」两屏，保留 返回目录/上一篇/下一篇/关闭/Esc
+- 入口：NPC 对话框 button1 改「日记」（button2「送礼」不动）；另加可配置快捷键（默认 J，`ModKeybind`，控制设置里可改）+ 调试命令 `/diary`
+- 十篇正文：`DiaryContent.cs` 按《小鲸鱼的日记.txt》逐字录入，保留标题/补记/段落/顺序；正文仅中文（源头无英文版）
+- 公开条件：海边初遇=打开即公开；城镇入住/初次指路/材料带回/渐渐熟悉/知心伙伴/亲密相伴/我们的家=好感 20/45/70/120/180/240/300；白米饭委托篇=已接取或已完成；白米饭委托完成篇=已完成（新增 `questCompletedEver` 标记）
+- 持久化：`FriendshipData` 增 `diaryRevealed/diaryRead/diaryLastEntry`（角色×世界分桶）；联机经新包 4（同步）/5（事件）在服务器权威处理、客户端镜像 `FriendshipPlayer`
+- 冒险指南因按钮只剩两个迁到调试命令 `/guide`（原 LLM 建议功能不变）
+
+### 关键点
+- **TML 1.4.4.9 NPC 对话框只有两个自定义按钮**（`SetChatButtons(ref button, ref button2)` 反编译确认；vanilla `DrawNPCChatButtons` 共 4 个焦点：Close/button1/button2/幸福栏，无第 5 个钩子）。日记占了 button1，冒险指南迁 `/guide`
+- 自定义窗口用 `UserInterface`+`UIState`+`ModifyInterfaceLayers`（插到 Vanilla: Mouse Text 前）；`UIText.IsWrapped=true` + `UIList`+`UIScrollbar` 做可滚动正文（`CreateWrappedText` 对中文逐字折行）
+- 模态阻断：打开时 `Main.LocalPlayer.mouseInterface=true`+`velocity=0`+`releaseUseItem`；Esc/关闭还原；`Main.CloseNPCChatOrSign()` 关掉对话成为独立窗口
+- 快捷键 `KeybindLoader.RegisterKeybind`（默认 "J"），显示名走 hjson `Mods.ChatAssistant.Keybind.OpenDiary.DisplayName`（中英两版已补）
+- 联机分支沿用现有约定：`MultiplayerClient` 发包→服务器权威处理→回同步；其余（单机/host/独服）本地直读 `FriendshipWorld`。打开时客户端镜像可能为空，用「签名变化即重建」懒等首包同步
+
+### 验证
+- `dotnet build` 0 错误 0 警告，`.tmod` 打包成功
+- **游戏内待验**（本轮未做，需人眼/游戏内操作）：见 shared/mod 交接文件里的验收清单
