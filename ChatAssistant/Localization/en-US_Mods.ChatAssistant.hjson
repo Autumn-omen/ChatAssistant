@@ -70,12 +70,8 @@ NPCs: {
 	}
 }
 
-Mods: {
-	ChatAssistant: {
-		Keybinds: {
-			OpenDiary: {
-				DisplayName: Open Diary
-			}
-		}
+Keybinds: {
+	OpenDiary: {
+		DisplayName: Open Diary
 	}
 }

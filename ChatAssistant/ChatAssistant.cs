@@ -74,7 +74,7 @@ namespace ChatAssistant
             packet.Send();
         }
 
-        // 服务器：日记状态同步给指定客户端（已解锁/已公开/已读/上次位置）
+        // 服务器：日记状态同步给指定客户端（已解锁/已公开/已读/上次位置/篇内滚动）
         internal static void SendDiarySync(int toClient)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(Main.player[toClient].name);
@@ -86,6 +86,12 @@ namespace ChatAssistant
             packet.Write(data.diaryRead.Count);
             foreach (int id in data.diaryRead) packet.Write(id);
             packet.Write(data.diaryLastEntry);
+            packet.Write(data.diaryScroll.Count);
+            foreach (var (id, fraction) in data.diaryScroll)
+            {
+                packet.Write(id);
+                packet.Write(fraction);
+            }
             packet.Send(toClient);
         }
 
@@ -96,6 +102,17 @@ namespace ChatAssistant
             packet.Write(PacketDiaryEvent);
             packet.Write(eventType);
             packet.Write(arg);
+            packet.Send();
+        }
+
+        // 客户端：上报某篇篇内滚动位置（entryId + fraction）
+        internal static void SendDiaryScroll(int entryId, float fraction)
+        {
+            var packet = ModContent.GetInstance<ChatAssistant>().GetPacket();
+            packet.Write(PacketDiaryEvent);
+            packet.Write(DiarySystem.EventScroll);
+            packet.Write(entryId);
+            packet.Write(fraction);
             packet.Send();
         }
 
@@ -124,7 +141,17 @@ namespace ChatAssistant
             }
             else if (type == PacketDiaryEvent)
             {
-                HandleDiaryEvent(whoAmI, reader.ReadByte(), reader.ReadInt32());
+                byte eventType = reader.ReadByte();
+                int arg = reader.ReadInt32();
+                if (eventType == DiarySystem.EventScroll)
+                {
+                    float fraction = reader.ReadSingle();
+                    HandleDiaryScroll(whoAmI, arg, fraction);
+                }
+                else
+                {
+                    HandleDiaryEvent(whoAmI, eventType, arg);
+                }
             }
         }
 
@@ -139,16 +166,20 @@ namespace ChatAssistant
             var read = new List<int>(readCount);
             for (int i = 0; i < readCount; i++) read.Add(reader.ReadInt32());
             int lastEntry = reader.ReadInt32();
+            int scrollCount = reader.ReadInt32();
+            var scroll = new Dictionary<int, float>(scrollCount);
+            for (int i = 0; i < scrollCount; i++)
+                scroll[reader.ReadInt32()] = reader.ReadSingle();
 
             ChatService.QueueMainThread(() =>
             {
                 Player p = Main.LocalPlayer;
                 if (p != null && p.active)
-                    DiarySystem.ApplyClientMirror(p, unlocked, revealed, read, lastEntry);
+                    DiarySystem.ApplyClientMirror(p, unlocked, revealed, read, lastEntry, scroll);
             });
         }
 
-        // 服务器收日记事件 → 权威处理 → 回同步。EventOpen 的 arg：1=经 NPC 对话入口（解锁海边初遇），0=快捷键/命令重读。
+        // 服务器收日记事件 → 权威处理 → 回同步。EventOpen 的 arg：1=意图经 NPC 对话入口，服务器再核实交互资格后授予。
         private static void HandleDiaryEvent(int whoAmI, byte eventType, int arg)
         {
             if (whoAmI < 0 || whoAmI >= Main.player.Length) return;
@@ -158,12 +189,23 @@ namespace ChatAssistant
             switch (eventType)
             {
                 case DiarySystem.EventOpen:
-                    DiarySystem.RefreshReveals(player, fromNpc: arg == 1);
+                    DiarySystem.RefreshReveals(player, fromNpc: arg == 1 && DiarySystem.IsInteractingWithNpc(player));
                     break;
                 case DiarySystem.EventSelect:
                     DiarySystem.MarkRead(player, arg);
                     break;
             }
+            SendDiarySync(whoAmI);
+        }
+
+        // 服务器收篇内滚动上报 → 权威保存 → 回同步
+        private static void HandleDiaryScroll(int whoAmI, int entryId, float fraction)
+        {
+            if (whoAmI < 0 || whoAmI >= Main.player.Length) return;
+            Player player = Main.player[whoAmI];
+            if (player == null || !player.active) return;
+
+            DiarySystem.SetScroll(player, entryId, fraction);
             SendDiarySync(whoAmI);
         }
 

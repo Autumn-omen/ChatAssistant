@@ -28,8 +28,26 @@ namespace ChatAssistant.Content
         public HashSet<int> diaryRevealed = new(); // 日记已公开篇目 id（一经公开不再收回）
         public HashSet<int> diaryRead = new();     // 日记已读篇目 id
         public int diaryLastEntry = -1;            // 上次阅读篇目 id（-1 = 尚未读过）
+        public Dictionary<int, float> diaryScroll = new(); // 各篇篇内滚动位置（0..1 比例）
 
         public int Level => FriendshipSystem.LevelOf(friendship); // 四档均分 0-300
+
+        private List<TagCompound> SerializeScroll()
+        {
+            var list = new List<TagCompound>();
+            foreach (var (id, fraction) in diaryScroll)
+                list.Add(new TagCompound { ["id"] = id, ["f"] = fraction });
+            return list;
+        }
+
+        private static Dictionary<int, float> LoadScroll(TagCompound tag)
+        {
+            var dict = new Dictionary<int, float>();
+            if (tag.TryGet("diaryScroll", out List<TagCompound> list))
+                foreach (var t in list)
+                    dict[t.GetInt("id")] = t.GetFloat("f");
+            return dict;
+        }
 
         public TagCompound SerializeData()
         {
@@ -57,6 +75,7 @@ namespace ChatAssistant.Content
                 ["diaryRevealed"] = new List<int>(diaryRevealed),
                 ["diaryRead"] = new List<int>(diaryRead),
                 ["diaryLastEntry"] = diaryLastEntry,
+                ["diaryScroll"] = SerializeScroll(),
             };
         }
 
@@ -85,6 +104,7 @@ namespace ChatAssistant.Content
             d.diaryRevealed = new HashSet<int>(tag.TryGet("diaryRevealed", out List<int> dr) ? dr : new List<int>());
             d.diaryRead = new HashSet<int>(tag.TryGet("diaryRead", out List<int> dd) ? dd : new List<int>());
             d.diaryLastEntry = tag.TryGet("diaryLastEntry", out int dle) ? dle : -1;
+            d.diaryScroll = LoadScroll(tag);
             if (tag.TryGet("history", out List<TagCompound> hist))
                 foreach (var t in hist)
                     d.history.Add((t.GetString("r"), t.GetString("c")));

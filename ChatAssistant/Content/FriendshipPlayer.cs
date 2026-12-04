@@ -20,6 +20,7 @@ namespace ChatAssistant.Content
         public HashSet<int> clientDiaryRevealed = new();
         public HashSet<int> clientDiaryRead = new();
         public int clientDiaryLastEntry = -1;
+        public Dictionary<int, float> clientDiaryScroll = new();
 
         public int ClientLevel => FriendshipSystem.LevelOf(clientFriendship);
 

@@ -32,8 +32,12 @@ namespace ChatAssistant.Content
         // 经 NPC 对话打开日记（解锁海边初遇篇）
         public static void OpenFromNpc() => OpenDiary(fromNpc: true);
 
-        // 快捷键 / /diary 重读（须已通过 NPC 解锁）
-        public static void Toggle() => OpenDiary(fromNpc: false);
+        // 快捷键 / /diary：已打开时关闭，未打开时打开（须已通过 NPC 解锁）
+        public static void Toggle()
+        {
+            if (IsOpen) Close();
+            else OpenDiary(fromNpc: false);
+        }
 
         // NPC 首按钮：打开「日记 / 冒险指南」小菜单。不关 NPC 对话，冒险指南的回复仍走对话框。
         public static void OpenMenu()
@@ -59,8 +63,9 @@ namespace ChatAssistant.Content
                 return;
             }
 
-            Main.CloseNPCChatOrSign();   // 关掉 NPC 对话，成为独立窗口
-            DiarySystem.Open(p, fromNpc); // 权威侧补公开（联机发包）
+            // 先请求权威侧补公开（此时仍在与 NPC 对话，服务端可核实交互资格），再关对话成为独立窗口
+            DiarySystem.Open(p, fromNpc);
+            Main.CloseNPCChatOrSign();
 
             var state = new DiaryUIState();
             DiaryInterface?.SetState(state);
@@ -71,6 +76,10 @@ namespace ChatAssistant.Content
 
         public static void Close()
         {
+            // 关闭前保存当前篇内滚动位置
+            if (DiaryInterface?.CurrentState is DiaryUIState diary)
+                diary.SaveScroll();
+
             Main.blockInput = false; // 恢复游戏输入
             DiaryInterface?.SetState(null);
             IsOpen = false;
@@ -225,6 +234,9 @@ namespace ChatAssistant.Content
         private bool _narrow;            // 小窗口：目录 / 正文两屏切换
         private bool _showDirectory = false; // 仅窄屏模式生效（默认显示正文，可「返回目录」）
         private string _lastSignature = "";
+        private UIList? _bodyList;       // 当前正文列表（读取/恢复滚动）
+        private UIScrollbar? _bodyScroll;
+        private float _pendingScroll = -1f; // 待恢复的篇内滚动比例（-1 = 无）
 
         public void Prepare() => Rebuild();
 
@@ -344,6 +356,8 @@ namespace ChatAssistant.Content
                 BuildNav(panel, true, 0f, panelH - navH, panelW, navH, p);
             }
 
+            Recalculate();        // 二次布局：修复 UIText 折行的一帧滞后 + 计算正文滚动范围
+            ApplyPendingScroll(); // 恢复篇内滚动位置
             _lastSignature = Signature();
         }
 
@@ -400,11 +414,14 @@ namespace ChatAssistant.Content
             list.SetScrollbar(scroll);
             bodyPanel.Append(list);
             bodyPanel.Append(scroll);
+            _bodyList = list;
+            _bodyScroll = scroll;
 
             DiaryEntry? entry = FindEntry(_selectedId);
             if (entry == null)
             {
                 list.Add(new UIText(DiaryStrings.Locked, 0.9f));
+                _pendingScroll = -1f;
                 return;
             }
 
@@ -424,7 +441,7 @@ namespace ChatAssistant.Content
                 t.IsWrapped = true;
                 list.Add(t);
             }
-            list.ViewPosition = 0f;
+            _pendingScroll = DiarySystem.GetScroll(p, _selectedId); // 恢复该篇上次滚动位置（Rebuild 末尾统一应用）
         }
 
         private void BuildNav(UIPanel parent, bool showBack, float left, float top, float width, float height, Player p)
@@ -484,9 +501,31 @@ namespace ChatAssistant.Content
                 if (_narrow) _showDirectory = false; // 窄屏：点中当前篇切到正文
                 return;
             }
+            SaveScroll(); // 切换前保存当前篇的篇内滚动位置
             _selectedId = id;
             _showDirectory = false;
             DiarySystem.Select(p, id); // 标已读 + 记上次位置（联机发包）
+        }
+
+        // 把当前正文的滚动位置折算成 0..1 比例保存（按角色×世界，联机经服务器）
+        internal void SaveScroll()
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active || _selectedId < 0) return;
+            if (_bodyList == null || _bodyScroll == null) return;
+
+            float maxScroll = _bodyScroll.MaxViewSize - _bodyScroll.ViewSize;
+            float fraction = maxScroll > 1f ? Math.Clamp(_bodyList.ViewPosition / maxScroll, 0f, 1f) : 0f;
+            DiarySystem.SetScroll(p, _selectedId, fraction);
+        }
+
+        // 布局稳定后恢复篇内滚动位置（Rebuild 末尾调用）
+        private void ApplyPendingScroll()
+        {
+            if (_pendingScroll < 0f || _bodyList == null || _bodyScroll == null) return;
+            float maxScroll = _bodyScroll.MaxViewSize - _bodyScroll.ViewSize;
+            _bodyList.ViewPosition = maxScroll > 1f ? Math.Clamp(_pendingScroll, 0f, 1f) * maxScroll : 0f;
+            _pendingScroll = -1f;
         }
 
         private static DiaryEntry? FindEntry(int id)
