@@ -228,6 +228,25 @@ namespace ChatAssistant.Content
         }
     }
 
+    // 日记正文里的配图：按给定宽度等比缩放，随正文 UIList 一起滚动。
+    internal sealed class DiaryImageElement : UIElement
+    {
+        private readonly Texture2D _texture;
+
+        public DiaryImageElement(Texture2D texture, float width)
+        {
+            _texture = texture;
+            float aspect = texture.Height / (float)texture.Width;
+            Width.Set(width, 0f);
+            Height.Set(width * aspect, 0f);
+        }
+
+        protected override void DrawSelf(SpriteBatch spriteBatch)
+        {
+            spriteBatch.Draw(_texture, GetDimensions().ToRectangle(), Color.White);
+        }
+    }
+
     internal sealed class DiaryUIState : UIState
     {
         private int _selectedId = -1;
@@ -438,8 +457,11 @@ namespace ChatAssistant.Content
             heading.IsWrapped = true;
             list.Add(heading);
 
-            foreach (var block in entry.Blocks)
+            float contentW = width - 46f; // 正文/配图可用宽度（bodyPanel 内边距 14×2 + 滚动条预留 18）
+
+            for (int i = 0; i < entry.Blocks.Length; i++)
             {
+                var block = entry.Blocks[i];
                 var t = new UIText(block.Text, 0.9f)
                 {
                     TextColor = block.IsNote ? new Color(112, 88, 62) : new Color(64, 60, 56),
@@ -449,6 +471,13 @@ namespace ChatAssistant.Content
                 t.Width.Set(0f, 1f);
                 t.IsWrapped = true;
                 list.Add(t);
+
+                // 紧接本块的配图：按纸页宽度等比缩放，随正文一起滚动
+                foreach (var img in entry.Images)
+                {
+                    if (img.AfterBlock != i) continue;
+                    list.Add(new DiaryImageElement(ModContent.Request<Texture2D>(img.Asset).Value, contentW));
+                }
             }
             _pendingScroll = DiarySystem.GetScroll(p, _selectedId); // 恢复该篇上次滚动位置（Rebuild 末尾统一应用）
         }
