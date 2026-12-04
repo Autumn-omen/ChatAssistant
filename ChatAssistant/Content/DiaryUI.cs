@@ -8,51 +8,72 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
+using Terraria.GameInput;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 
 namespace ChatAssistant.Content
 {
-    // 日记窗口：独立覆盖式窗口（类似 Boss Checklist 的 boss 列表）。入口：NPC「日记」按钮或快捷键（默认 J）。
+    // 日记窗口 + NPC 小菜单：独立覆盖式窗口。入口：NPC「日记 / 冒险指南」菜单、快捷键 J、/diary。
     public sealed class DiaryUISystem : ModSystem
     {
         internal static UserInterface? DiaryInterface;
-        internal static bool DiaryOpen { get; private set; }
+        internal static bool IsOpen { get; private set; }
 
         public override void Load() => DiaryInterface = new UserInterface();
 
         public override void Unload()
         {
             DiaryInterface = null;
-            DiaryOpen = false;
+            IsOpen = false;
         }
 
-        public static void Open()
+        // 经 NPC 对话打开日记（解锁海边初遇篇）
+        public static void OpenFromNpc() => OpenDiary(fromNpc: true);
+
+        // 快捷键 / /diary 重读（须已通过 NPC 解锁）
+        public static void Toggle() => OpenDiary(fromNpc: false);
+
+        // NPC 首按钮：打开「日记 / 冒险指南」小菜单。不关 NPC 对话，冒险指南的回复仍走对话框。
+        public static void OpenMenu()
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+            var state = new NpcMenuState();
+            DiaryInterface?.SetState(state);
+            state.Prepare();
+            IsOpen = true;
+            SoundEngine.PlaySound(SoundID.MenuOpen);
+        }
+
+        private static void OpenDiary(bool fromNpc)
         {
             var p = Main.LocalPlayer;
             if (p == null || !p.active) return;
 
-            Main.CloseNPCChatOrSign();      // 关掉 NPC 对话，成为独立窗口
-            DiarySystem.Open(p);            // 权威侧补公开（联机发包）
+            // 首次必须经 NPC 对话打开（J / /diary 在解锁前只提示，不公开海边初遇）
+            if (!fromNpc && !DiarySystem.IsUnlocked(p))
+            {
+                Main.NewText(DiaryStrings.MustTalkToNpc, new Color(255, 220, 130));
+                return;
+            }
+
+            Main.CloseNPCChatOrSign();   // 关掉 NPC 对话，成为独立窗口
+            DiarySystem.Open(p, fromNpc); // 权威侧补公开（联机发包）
 
             var state = new DiaryUIState();
             DiaryInterface?.SetState(state);
             state.Prepare();
-            DiaryOpen = true;
+            IsOpen = true;
             SoundEngine.PlaySound(SoundID.MenuOpen);
         }
 
         public static void Close()
         {
+            Main.blockInput = false; // 恢复游戏输入
             DiaryInterface?.SetState(null);
-            DiaryOpen = false;
-        }
-
-        public static void Toggle()
-        {
-            if (DiaryOpen) Close();
-            else Open();
+            IsOpen = false;
         }
 
         public override void UpdateUI(GameTime gameTime)
@@ -60,31 +81,27 @@ namespace ChatAssistant.Content
             var p = Main.LocalPlayer;
             if (p == null || !p.active)
             {
-                if (DiaryOpen) Close();
+                if (IsOpen) Close();
                 DiaryInterface?.Update(gameTime);
                 return;
             }
 
-            // 快捷键开关（默认 J，可在控制设置里改）
             if (ChatAssistant.OpenDiaryKey != null && ChatAssistant.OpenDiaryKey.JustPressed)
                 Toggle();
 
-            if (DiaryOpen)
-            {
-                if (Main.keyState.IsKeyDown(Keys.Escape) && !Main.oldKeyState.IsKeyDown(Keys.Escape))
-                {
-                    Close();
-                }
-                else
-                {
-                    // 模态：阻止移动与世界交互，关闭即恢复
-                    p.mouseInterface = true;
-                    p.velocity = Vector2.Zero;
-                    p.releaseUseItem = true;
-                }
-            }
+            if (IsOpen && Main.keyState.IsKeyDown(Keys.Escape) && !Main.oldKeyState.IsKeyDown(Keys.Escape))
+                Close();
 
             DiaryInterface?.Update(gameTime);
+
+            if (IsOpen)
+            {
+                // 隔离阅读输入：blockInput 阻断移动/物品/背包切换，但保留重力与击退（不清速度）；
+                // mouseInterface 阻断世界鼠标；LockVanillaMouseScroll 阻断世界滚轮（UIList 同款）。
+                Main.blockInput = true;
+                p.mouseInterface = true;
+                PlayerInput.LockVanillaMouseScroll("ChatAssistant:Diary");
+            }
         }
 
         public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
@@ -96,12 +113,72 @@ namespace ChatAssistant.Content
                     "ChatAssistant: Diary",
                     delegate
                     {
-                        if (DiaryOpen)
+                        if (IsOpen)
                             DiaryInterface?.Draw(Main.spriteBatch, new GameTime());
                         return true;
                     },
                     InterfaceScaleType.UI));
             }
+        }
+
+        // 有效 UI 视口（按 UI 比例缩放后的可用空间），窗口布局与签名都以此为准
+        internal static Vector2 EffectiveViewport() => PlayerInput.OriginalScreenSize / Main.UIScale;
+    }
+
+    // NPC 首按钮弹的小菜单：日记 / 冒险指南 / 关闭
+    internal sealed class NpcMenuState : UIState
+    {
+        public void Prepare() => Build();
+
+        private void Build()
+        {
+            RemoveAllChildren();
+            Vector2 view = DiaryUISystem.EffectiveViewport();
+            int panelW = Math.Min(320, (int)view.X - 60);
+            const int panelH = 150;
+
+            var panel = new UIPanel();
+            panel.Width.Set(panelW, 0f);
+            panel.Height.Set(panelH, 0f);
+            panel.HAlign = 0.5f;
+            panel.VAlign = 0.5f;
+            panel.SetPadding(0f);
+            panel.BackgroundColor = new Color(34, 42, 60) * 0.94f;
+            panel.BorderColor = new Color(90, 110, 150);
+            Append(panel);
+
+            var title = new UIText(DiaryStrings.MenuTitle, 1.0f);
+            title.Left.Set(16f, 0f);
+            title.Top.Set(12f, 0f);
+            title.TextOriginX = 0f;
+            panel.Append(title);
+
+            var diaryBtn = new UITextPanel<string>(DiaryStrings.ButtonDiary, 0.9f);
+            diaryBtn.Left.Set(16f, 0f);
+            diaryBtn.Top.Set(56f, 0f);
+            diaryBtn.Width.Set(120f, 0f);
+            diaryBtn.Height.Set(36f, 0f);
+            diaryBtn.SetPadding(4f);
+            diaryBtn.OnLeftClick += (_, _) => { DiaryUISystem.Close(); DiaryUISystem.OpenFromNpc(); };
+            panel.Append(diaryBtn);
+
+            var guideBtn = new UITextPanel<string>(DiaryStrings.MenuGuide, 0.9f);
+            guideBtn.Left.Set(panelW - 136f, 0f);
+            guideBtn.Top.Set(56f, 0f);
+            guideBtn.Width.Set(120f, 0f);
+            guideBtn.Height.Set(36f, 0f);
+            guideBtn.SetPadding(4f);
+            guideBtn.OnLeftClick += (_, _) => { DiaryUISystem.Close(); AssistantNPC.RequestGuide(Main.LocalPlayer); };
+            panel.Append(guideBtn);
+
+            var closeBtn = new UITextPanel<string>(DiaryStrings.Close, 0.9f);
+            closeBtn.Left.Set(panelW - 76f, 0f);
+            closeBtn.Top.Set(104f, 0f);
+            closeBtn.Width.Set(64f, 0f);
+            closeBtn.Height.Set(28f, 0f);
+            closeBtn.SetPadding(4f);
+            closeBtn.OnLeftClick += (_, _) => DiaryUISystem.Close();
+            panel.Append(closeBtn);
         }
     }
 
@@ -145,7 +222,7 @@ namespace ChatAssistant.Content
     internal sealed class DiaryUIState : UIState
     {
         private int _selectedId = -1;
-        private bool _narrow;          // 小窗口：目录 / 正文两屏切换
+        private bool _narrow;            // 小窗口：目录 / 正文两屏切换
         private bool _showDirectory = false; // 仅窄屏模式生效（默认显示正文，可「返回目录」）
         private string _lastSignature = "";
 
@@ -163,8 +240,9 @@ namespace ChatAssistant.Content
         {
             var p = Main.LocalPlayer;
             if (p == null || !p.active) return "";
+            Vector2 view = DiaryUISystem.EffectiveViewport();
             var sb = new StringBuilder();
-            sb.Append(Main.screenWidth < 1000 ? 'n' : 'w').Append('|');
+            sb.Append((int)view.X).Append('x').Append((int)view.Y).Append('|'); // 视口变化（缩放/改窗）触发重建
             sb.Append(_showDirectory ? 'd' : 'b').Append('|');
             sb.Append(_selectedId).Append('|');
             foreach (var e in DiaryContent.Entries)
@@ -201,10 +279,11 @@ namespace ChatAssistant.Content
             if (p == null || !p.active) return;
             EnsureSelection(p);
 
-            _narrow = Main.screenWidth < 1000;
-            int screenW = Main.screenWidth, screenH = Main.screenHeight;
-            int panelW = _narrow ? Math.Min(560, screenW - 40) : Math.Min(860, screenW - 80);
-            int panelH = _narrow ? Math.Min(480, screenH - 40) : Math.Min(560, screenH - 80);
+            Vector2 view = DiaryUISystem.EffectiveViewport();
+            int viewW = (int)view.X, viewH = (int)view.Y;
+            _narrow = viewW < 1000;
+            int panelW = _narrow ? Math.Min(560, viewW - 40) : Math.Min(860, viewW - 80);
+            int panelH = _narrow ? Math.Min(480, viewH - 40) : Math.Min(560, viewH - 80);
             const int titleH = 44;
             const int navH = 44;
 

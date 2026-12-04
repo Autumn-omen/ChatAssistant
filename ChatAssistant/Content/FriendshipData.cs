@@ -24,6 +24,7 @@ namespace ChatAssistant.Content
         public int questProgress;                  // 已交付数量
         public bool questCompletedEver;            // 是否曾完成过白米饭委托（日记「委托完成」篇门槛）
         public HashSet<int> milestones = new();    // 已触发的成长里程碑 id
+        public bool diaryUnlocked;                 // 是否已通过 NPC 对话打开过日记（海边初遇篇门槛；J/日记命令重读的前提）
         public HashSet<int> diaryRevealed = new(); // 日记已公开篇目 id（一经公开不再收回）
         public HashSet<int> diaryRead = new();     // 日记已读篇目 id
         public int diaryLastEntry = -1;            // 上次阅读篇目 id（-1 = 尚未读过）
@@ -52,6 +53,7 @@ namespace ChatAssistant.Content
                 ["questProgress"] = questProgress,
                 ["questCompletedEver"] = questCompletedEver,
                 ["milestones"] = new List<int>(milestones),
+                ["diaryUnlocked"] = diaryUnlocked,
                 ["diaryRevealed"] = new List<int>(diaryRevealed),
                 ["diaryRead"] = new List<int>(diaryRead),
                 ["diaryLastEntry"] = diaryLastEntry,
@@ -72,8 +74,14 @@ namespace ChatAssistant.Content
             d.questType = tag.TryGet("questType", out int qt) ? qt : 0;
             d.questTarget = tag.TryGet("questTarget", out int qtarget) ? qtarget : 0;
             d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;
-            d.questCompletedEver = tag.TryGet("questCompletedEver", out bool qce) ? qce : false;
+            // 旧档迁移：questCompletedEver 是 1.0.2 新增字段。老档无此键时，用「完成分支才会写正的 questNextDay」补开——
+            // questNextDay 只在 TryGift 完成分支写入 worldDay+rand(4,8)（恒 >0），故 >0 即证明至少完成过一次委托。
+            if (tag.TryGet("questCompletedEver", out bool qce))
+                d.questCompletedEver = qce;
+            else
+                d.questCompletedEver = d.questNextDay > 0;
             d.milestones = new HashSet<int>(tag.TryGet("milestones", out List<int> ms) ? ms : new List<int>());
+            d.diaryUnlocked = tag.TryGet("diaryUnlocked", out bool du) ? du : false;
             d.diaryRevealed = new HashSet<int>(tag.TryGet("diaryRevealed", out List<int> dr) ? dr : new List<int>());
             d.diaryRead = new HashSet<int>(tag.TryGet("diaryRead", out List<int> dd) ? dd : new List<int>());
             d.diaryLastEntry = tag.TryGet("diaryLastEntry", out int dle) ? dle : -1;

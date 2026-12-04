@@ -200,8 +200,8 @@ namespace ChatAssistant.Content
             return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level;
         }
 
-        // 两个按钮：「日记」（firstButton，打开独立窗口）、「送礼」（!firstButton，含委托交付）。
-        // 冒险指南迁到调试命令 /guide（TML NPC 对话框只有两个自定义按钮，见 TASKS 交接说明）。
+        // 两个按钮：「日记」（firstButton，打开含日记/冒险指南的小菜单）、「送礼」（!firstButton，含委托交付）。
+        // TML NPC 对话框只有两个自定义按钮，故冒险指南并入首按钮的小菜单；/guide 仍作快捷入口。
         public override void SetChatButtons(ref string button, ref string button2)
         {
             button = DiaryStrings.ButtonDiary;
@@ -221,7 +221,7 @@ namespace ChatAssistant.Content
 
             if (firstButton)
             {
-                DiaryUISystem.Open();
+                DiaryUISystem.OpenMenu();
             }
             else
             {

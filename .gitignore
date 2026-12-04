@@ -2,3 +2,6 @@ bin/
 obj/
 .vs/
 *.user
+
+# IDE 调试启动配置（含本机 tML 路径变量，非功能交付范围）
+ChatAssistant/Properties/

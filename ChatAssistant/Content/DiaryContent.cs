@@ -18,6 +18,9 @@ namespace ChatAssistant.Content
         public static string Close => Pick("关闭", "Close");
         public static string NewMark => Pick("新", "NEW");
         public static string Locked => Pick("（尚未解锁的篇目，不会剧透哦）", "(Locked pages stay hidden.)");
+        public static string MenuTitle => Pick("要做什么呢？", "What would you like?");
+        public static string MenuGuide => Pick("冒险指南", "Adventure Guide");
+        public static string MustTalkToNpc => Pick("先和小鲸鱼聊聊吧，她才会把日记给你看～", "Talk to Xiao Jingyu first — she'll share her diary then.");
     }
 
     // 日记正文块：普通段落 / 说明（标题下的括号注、后来补记），只影响配色，不影响顺序。

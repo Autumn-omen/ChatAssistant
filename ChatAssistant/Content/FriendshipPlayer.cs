@@ -16,6 +16,7 @@ namespace ChatAssistant.Content
         public int clientFriendship;
 
         // 日记客户端镜像（联机时从服务器同步；权威数据在 FriendshipWorld，见 DiarySystem）
+        public bool clientDiaryUnlocked;
         public HashSet<int> clientDiaryRevealed = new();
         public HashSet<int> clientDiaryRead = new();
         public int clientDiaryLastEntry = -1;

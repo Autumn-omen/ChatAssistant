@@ -44,16 +44,18 @@ namespace ChatAssistant.Content
 
         private static bool MeetsUnlock(FriendshipData data, DiaryEntry e)
         {
-            if (e.Id == 0) return true; // 海边初遇：交谈并打开日记即公开（RefreshReveals 只在打开时调用）
+            if (e.Id == 0) return data.diaryUnlocked; // 海边初遇：须先经 NPC 对话打开过日记（见 RefreshReveals 的 fromNpc）
             if (e.NeedsQuestDone) return data.questCompletedEver;
             if (e.NeedsQuest) return data.questActive || data.questCompletedEver;
             return data.friendship >= e.FriendshipGate;
         }
 
-        // 权威侧：按当前好感/委托进度补公开。老存档首次打开按已有证据补开；海边初遇随打开公开。
-        public static void RefreshReveals(Player p)
+        // 权威侧：按当前好感/委托进度补公开。fromNpc=true 时把「已通过 NPC 对话打开」持久化（海边初遇篇门槛）。
+        // 老存档首次读取按已有证据补开（好感门槛 + questCompletedEver 迁移）；海边初遇只在真正经 NPC 入口打开后公开。
+        public static void RefreshReveals(Player p, bool fromNpc)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(p.name);
+            if (fromNpc) data.diaryUnlocked = true;
             foreach (var e in DiaryContent.Entries)
                 if (MeetsUnlock(data, e))
                     data.diaryRevealed.Add(e.Id);
@@ -68,22 +70,31 @@ namespace ChatAssistant.Content
             data.diaryLastEntry = id;
         }
 
+        // 当前玩家是否已通过 NPC 对话打开过日记（J/日记命令重读的前提）
+        public static bool IsUnlocked(Player p)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                return p.GetModPlayer<FriendshipPlayer>().clientDiaryUnlocked;
+            return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).diaryUnlocked;
+        }
+
         // 客户端镜像侧：联机收包后应用
-        public static void ApplyClientMirror(Player p, List<int> revealed, List<int> read, int lastEntry)
+        public static void ApplyClientMirror(Player p, bool unlocked, List<int> revealed, List<int> read, int lastEntry)
         {
             var mp = p.GetModPlayer<FriendshipPlayer>();
+            mp.clientDiaryUnlocked = unlocked;
             mp.clientDiaryRevealed = new HashSet<int>(revealed);
             mp.clientDiaryRead = new HashSet<int>(read);
             mp.clientDiaryLastEntry = lastEntry;
         }
 
-        // 当前玩家打开 / 选中某篇（netMode 分支：联机客户端发包，其余本地直改）
-        public static void Open(Player p)
+        // 当前玩家打开 / 选中某篇（netMode 分支：联机客户端发包，其余本地直改）。fromNpc=是否经 NPC 对话入口。
+        public static void Open(Player p, bool fromNpc)
         {
             if (Main.netMode == NetmodeID.MultiplayerClient)
-                ChatAssistant.SendDiaryEvent(EventOpen, 0);
+                ChatAssistant.SendDiaryEvent(EventOpen, fromNpc ? 1 : 0);
             else
-                RefreshReveals(p);
+                RefreshReveals(p, fromNpc);
         }
 
         public static void Select(Player p, int id)

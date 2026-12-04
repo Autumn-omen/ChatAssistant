@@ -74,12 +74,13 @@ namespace ChatAssistant
             packet.Send();
         }
 
-        // 服务器：日记状态同步给指定客户端（已公开/已读/上次位置）
+        // 服务器：日记状态同步给指定客户端（已解锁/已公开/已读/上次位置）
         internal static void SendDiarySync(int toClient)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(Main.player[toClient].name);
             var packet = ModContent.GetInstance<ChatAssistant>().GetPacket();
             packet.Write(PacketDiarySync);
+            packet.Write(data.diaryUnlocked);
             packet.Write(data.diaryRevealed.Count);
             foreach (int id in data.diaryRevealed) packet.Write(id);
             packet.Write(data.diaryRead.Count);
@@ -130,6 +131,7 @@ namespace ChatAssistant
         // 客户端收日记同步 → 更新镜像
         private static void HandleDiarySync(BinaryReader reader)
         {
+            bool unlocked = reader.ReadBoolean();
             int revealedCount = reader.ReadInt32();
             var revealed = new List<int>(revealedCount);
             for (int i = 0; i < revealedCount; i++) revealed.Add(reader.ReadInt32());
@@ -142,11 +144,11 @@ namespace ChatAssistant
             {
                 Player p = Main.LocalPlayer;
                 if (p != null && p.active)
-                    DiarySystem.ApplyClientMirror(p, revealed, read, lastEntry);
+                    DiarySystem.ApplyClientMirror(p, unlocked, revealed, read, lastEntry);
             });
         }
 
-        // 服务器收日记事件 → 权威处理 → 回同步
+        // 服务器收日记事件 → 权威处理 → 回同步。EventOpen 的 arg：1=经 NPC 对话入口（解锁海边初遇），0=快捷键/命令重读。
         private static void HandleDiaryEvent(int whoAmI, byte eventType, int arg)
         {
             if (whoAmI < 0 || whoAmI >= Main.player.Length) return;
@@ -156,7 +158,7 @@ namespace ChatAssistant
             switch (eventType)
             {
                 case DiarySystem.EventOpen:
-                    DiarySystem.RefreshReveals(player);
+                    DiarySystem.RefreshReveals(player, fromNpc: arg == 1);
                     break;
                 case DiarySystem.EventSelect:
                     DiarySystem.MarkRead(player, arg);
@@ -231,6 +233,7 @@ namespace ChatAssistant
                     break;
                 case FriendshipSystem.EventRequestSync:
                     SendFriendshipSync(whoAmI, ModContent.GetInstance<FriendshipWorld>().GetData(player.name).friendship, "");
+                    SendDiarySync(whoAmI); // 进世界时同步日记状态（解锁/公开/已读/上次位置），重进世界不丢
                     break;
             }
         }
