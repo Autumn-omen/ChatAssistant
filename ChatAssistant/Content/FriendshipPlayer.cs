@@ -15,6 +15,11 @@ namespace ChatAssistant.Content
         public HashSet<int> localMilestones = new(); // 会话内已上报的里程碑，防每帧重复发包
         public int clientFriendship;
 
+        // 日记客户端镜像（联机时从服务器同步；权威数据在 FriendshipWorld，见 DiarySystem）
+        public HashSet<int> clientDiaryRevealed = new();
+        public HashSet<int> clientDiaryRead = new();
+        public int clientDiaryLastEntry = -1;
+
         public int ClientLevel => FriendshipSystem.LevelOf(clientFriendship);
 
         public override void OnEnterWorld()

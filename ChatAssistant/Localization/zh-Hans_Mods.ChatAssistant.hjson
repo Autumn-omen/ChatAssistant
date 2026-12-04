@@ -69,3 +69,13 @@ NPCs: {
 		}
 	}
 }
+
+Mods: {
+	ChatAssistant: {
+		Keybind: {
+			OpenDiary: {
+				DisplayName: 打开日记本
+			}
+		}
+	}
+}

@@ -200,10 +200,11 @@ namespace ChatAssistant.Content
             return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).Level;
         }
 
-        // 两个按钮：「冒险指南」（firstButton）、「送礼」（!firstButton，含委托交付）
+        // 两个按钮：「日记」（firstButton，打开独立窗口）、「送礼」（!firstButton，含委托交付）。
+        // 冒险指南迁到调试命令 /guide（TML NPC 对话框只有两个自定义按钮，见 TASKS 交接说明）。
         public override void SetChatButtons(ref string button, ref string button2)
         {
-            button = "冒险指南";
+            button = DiaryStrings.ButtonDiary;
             button2 = "送礼";
         }
 
@@ -220,16 +221,7 @@ namespace ChatAssistant.Content
 
             if (firstButton)
             {
-                // 冒险指南：调 LLM 生成当前进度建议
-                if (Main.netMode == NetmodeID.MultiplayerClient)
-                {
-                    ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGuide, 0);
-                    Main.npcChatText = "（正在翻阅冒险笔记……）";
-                }
-                else
-                {
-                    _ = GuideAsync(p);
-                }
+                DiaryUISystem.Open();
             }
             else
             {
@@ -244,6 +236,20 @@ namespace ChatAssistant.Content
                     string? line = FriendshipSystem.TryGift(p);
                     Main.npcChatText = line ?? "你好像没有带吃的来哦……下次记得带点嘛～";
                 }
+            }
+        }
+
+        // 冒险指南（原按钮功能，迁到 /guide 调试命令）：按当前进度让 LLM 给建议
+        public static void RequestGuide(Player p)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+            {
+                ChatAssistant.SendFriendshipEvent(FriendshipSystem.EventGuide, 0);
+                Main.npcChatText = "（正在翻阅冒险笔记……）";
+            }
+            else
+            {
+                _ = GuideAsync(p);
             }
         }
 

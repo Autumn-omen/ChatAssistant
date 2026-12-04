@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using ChatAssistant.Content;
 using Terraria;
@@ -9,15 +10,20 @@ namespace ChatAssistant
     {
         internal static DeepSeekClient? Client { get; private set; }
         internal static WikiClient? Wiki { get; private set; }
+        internal static ModKeybind? OpenDiaryKey { get; private set; }
 
         // 包类型：0=提问（客户端→服务器），1=回复（服务器→提问者），2=好感同步（服务器→客户端），3=好感事件（客户端→服务器）
+        // 4=日记同步（服务器→客户端），5=日记事件（客户端→服务器）
         private const byte PacketQuestion = 0;
         private const byte PacketReply = 1;
         private const byte PacketFriendshipSync = 2;
         private const byte PacketFriendshipEvent = 3;
+        private const byte PacketDiarySync = 4;
+        private const byte PacketDiaryEvent = 5;
 
         public override void Load()
         {
+            OpenDiaryKey = KeybindLoader.RegisterKeybind(this, "OpenDiary", "J");
             Client = new DeepSeekClient();
             Wiki = new WikiClient();
         }
@@ -68,6 +74,30 @@ namespace ChatAssistant
             packet.Send();
         }
 
+        // 服务器：日记状态同步给指定客户端（已公开/已读/上次位置）
+        internal static void SendDiarySync(int toClient)
+        {
+            var data = ModContent.GetInstance<FriendshipWorld>().GetData(Main.player[toClient].name);
+            var packet = ModContent.GetInstance<ChatAssistant>().GetPacket();
+            packet.Write(PacketDiarySync);
+            packet.Write(data.diaryRevealed.Count);
+            foreach (int id in data.diaryRevealed) packet.Write(id);
+            packet.Write(data.diaryRead.Count);
+            foreach (int id in data.diaryRead) packet.Write(id);
+            packet.Write(data.diaryLastEntry);
+            packet.Send(toClient);
+        }
+
+        // 客户端：日记事件（打开/选中某篇）
+        internal static void SendDiaryEvent(byte eventType, int arg)
+        {
+            var packet = ModContent.GetInstance<ChatAssistant>().GetPacket();
+            packet.Write(PacketDiaryEvent);
+            packet.Write(eventType);
+            packet.Write(arg);
+            packet.Send();
+        }
+
         public override void HandlePacket(BinaryReader reader, int whoAmI)
         {
             byte type = reader.ReadByte();
@@ -87,6 +117,52 @@ namespace ChatAssistant
             {
                 HandleFriendshipEvent(whoAmI, reader.ReadByte(), reader.ReadInt32());
             }
+            else if (type == PacketDiarySync)
+            {
+                HandleDiarySync(reader);
+            }
+            else if (type == PacketDiaryEvent)
+            {
+                HandleDiaryEvent(whoAmI, reader.ReadByte(), reader.ReadInt32());
+            }
+        }
+
+        // 客户端收日记同步 → 更新镜像
+        private static void HandleDiarySync(BinaryReader reader)
+        {
+            int revealedCount = reader.ReadInt32();
+            var revealed = new List<int>(revealedCount);
+            for (int i = 0; i < revealedCount; i++) revealed.Add(reader.ReadInt32());
+            int readCount = reader.ReadInt32();
+            var read = new List<int>(readCount);
+            for (int i = 0; i < readCount; i++) read.Add(reader.ReadInt32());
+            int lastEntry = reader.ReadInt32();
+
+            ChatService.QueueMainThread(() =>
+            {
+                Player p = Main.LocalPlayer;
+                if (p != null && p.active)
+                    DiarySystem.ApplyClientMirror(p, revealed, read, lastEntry);
+            });
+        }
+
+        // 服务器收日记事件 → 权威处理 → 回同步
+        private static void HandleDiaryEvent(int whoAmI, byte eventType, int arg)
+        {
+            if (whoAmI < 0 || whoAmI >= Main.player.Length) return;
+            Player player = Main.player[whoAmI];
+            if (player == null || !player.active) return;
+
+            switch (eventType)
+            {
+                case DiarySystem.EventOpen:
+                    DiarySystem.RefreshReveals(player);
+                    break;
+                case DiarySystem.EventSelect:
+                    DiarySystem.MarkRead(player, arg);
+                    break;
+            }
+            SendDiarySync(whoAmI);
         }
 
         // 服务器收提问 → 取该玩家实时状态 → 调 LLM → 定向回发（whoAmI 即服务器视角会话键）

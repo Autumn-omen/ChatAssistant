@@ -34,6 +34,8 @@ namespace ChatAssistant.Content
                 case "/rebuild": Rebuild(); return true;
                 case "/quest": Quest(player); return true;
                 case "/milestone": return Milestone(arg(1), player);
+                case "/guide": Guide(player); return true;
+                case "/diary": Diary(); return true;
                 default: return false;
             }
         }
@@ -184,6 +186,18 @@ namespace ChatAssistant.Content
             FriendshipSystem.TryMilestone(player, id);
             Echo($"已尝试触发里程碑 {id}");
             return true;
+        }
+
+        // /guide：冒险指南（原 NPC 按钮功能，因按钮只有两个迁到这里）
+        private static void Guide(Player player)
+        {
+            AssistantNPC.RequestGuide(player);
+        }
+
+        // /diary：打开/关闭日记窗口（调试用；正式入口是 NPC「日记」按钮或快捷键 J）
+        private static void Diary()
+        {
+            DiaryUISystem.Toggle();
         }
     }
 }

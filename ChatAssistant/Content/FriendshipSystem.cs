@@ -173,6 +173,7 @@ namespace ChatAssistant.Content
                 if (data.questProgress >= data.questTarget)
                 {
                     data.questActive = false;
+                    data.questCompletedEver = true; // 日记「白米饭委托完成」篇门槛
                     // 下次委托在 4-7 个游戏日之后
                     data.questNextDay = ModContent.GetInstance<FriendshipWorld>().worldDay + Main.rand.Next(4, 8);
                     AddFriendship(player, 10, PersonaTexts.NotesQuestComplete);

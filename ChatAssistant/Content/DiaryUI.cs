@@ -1,0 +1,420 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Terraria;
+using Terraria.Audio;
+using Terraria.GameContent;
+using Terraria.GameContent.UI.Elements;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Terraria.UI;
+
+namespace ChatAssistant.Content
+{
+    // 日记窗口：独立覆盖式窗口（类似 Boss Checklist 的 boss 列表）。入口：NPC「日记」按钮或快捷键（默认 J）。
+    public sealed class DiaryUISystem : ModSystem
+    {
+        internal static UserInterface? DiaryInterface;
+        internal static bool DiaryOpen { get; private set; }
+
+        public override void Load() => DiaryInterface = new UserInterface();
+
+        public override void Unload()
+        {
+            DiaryInterface = null;
+            DiaryOpen = false;
+        }
+
+        public static void Open()
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+
+            Main.CloseNPCChatOrSign();      // 关掉 NPC 对话，成为独立窗口
+            DiarySystem.Open(p);            // 权威侧补公开（联机发包）
+
+            var state = new DiaryUIState();
+            DiaryInterface?.SetState(state);
+            state.Prepare();
+            DiaryOpen = true;
+            SoundEngine.PlaySound(SoundID.MenuOpen);
+        }
+
+        public static void Close()
+        {
+            DiaryInterface?.SetState(null);
+            DiaryOpen = false;
+        }
+
+        public static void Toggle()
+        {
+            if (DiaryOpen) Close();
+            else Open();
+        }
+
+        public override void UpdateUI(GameTime gameTime)
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active)
+            {
+                if (DiaryOpen) Close();
+                DiaryInterface?.Update(gameTime);
+                return;
+            }
+
+            // 快捷键开关（默认 J，可在控制设置里改）
+            if (ChatAssistant.OpenDiaryKey != null && ChatAssistant.OpenDiaryKey.JustPressed)
+                Toggle();
+
+            if (DiaryOpen)
+            {
+                if (Main.keyState.IsKeyDown(Keys.Escape) && !Main.oldKeyState.IsKeyDown(Keys.Escape))
+                {
+                    Close();
+                }
+                else
+                {
+                    // 模态：阻止移动与世界交互，关闭即恢复
+                    p.mouseInterface = true;
+                    p.velocity = Vector2.Zero;
+                    p.releaseUseItem = true;
+                }
+            }
+
+            DiaryInterface?.Update(gameTime);
+        }
+
+        public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
+        {
+            int mouseTextIndex = layers.FindIndex(layer => layer.Name.Equals("Vanilla: Mouse Text"));
+            if (mouseTextIndex != -1)
+            {
+                layers.Insert(mouseTextIndex, new LegacyGameInterfaceLayer(
+                    "ChatAssistant: Diary",
+                    delegate
+                    {
+                        if (DiaryOpen)
+                            DiaryInterface?.Draw(Main.spriteBatch, new GameTime());
+                        return true;
+                    },
+                    InterfaceScaleType.UI));
+            }
+        }
+    }
+
+    // 目录里的单条篇目（标题 + 未读「新」标记 + 选中高亮）
+    internal sealed class DiaryEntryElement : UIElement
+    {
+        private readonly int _id;
+        private readonly string _title;
+        private readonly bool _unread;
+        private readonly bool _selected;
+        private readonly Action<int> _onSelect;
+
+        public DiaryEntryElement(int id, string title, bool unread, bool selected, Action<int> onSelect)
+        {
+            _id = id;
+            _title = title;
+            _unread = unread;
+            _selected = selected;
+            _onSelect = onSelect;
+            Width.Set(0f, 1f);
+            Height.Set(34f, 0f);
+        }
+
+        public override void LeftClick(UIMouseEvent evt) => _onSelect(_id);
+
+        protected override void DrawSelf(SpriteBatch spriteBatch)
+        {
+            Rectangle dims = GetDimensions().ToRectangle();
+            Color bg = _selected
+                ? new Color(120, 150, 200)
+                : (IsMouseHovering ? new Color(90, 120, 170) : new Color(64, 82, 116));
+            spriteBatch.Draw(TextureAssets.MagicPixel.Value, dims, bg);
+
+            Utils.DrawBorderString(spriteBatch, _title, new Vector2(dims.X + 10f, dims.Y + 7f), Color.White);
+
+            if (_unread)
+                Utils.DrawBorderString(spriteBatch, DiaryStrings.NewMark, new Vector2(dims.X + dims.Width - 34f, dims.Y + 7f), new Color(255, 220, 130));
+        }
+    }
+
+    internal sealed class DiaryUIState : UIState
+    {
+        private int _selectedId = -1;
+        private bool _narrow;          // 小窗口：目录 / 正文两屏切换
+        private bool _showDirectory = false; // 仅窄屏模式生效（默认显示正文，可「返回目录」）
+        private string _lastSignature = "";
+
+        public void Prepare() => Rebuild();
+
+        public override void Update(GameTime gameTime)
+        {
+            string sig = Signature();
+            if (sig != _lastSignature)
+                Rebuild();
+            base.Update(gameTime);
+        }
+
+        private string Signature()
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active) return "";
+            var sb = new StringBuilder();
+            sb.Append(Main.screenWidth < 1000 ? 'n' : 'w').Append('|');
+            sb.Append(_showDirectory ? 'd' : 'b').Append('|');
+            sb.Append(_selectedId).Append('|');
+            foreach (var e in DiaryContent.Entries)
+            {
+                if (DiarySystem.IsRevealed(p, e.Id))
+                    sb.Append(e.Id).Append(DiarySystem.IsRead(p, e.Id) ? 'r' : 'u');
+            }
+            sb.Append("|last").Append(DiarySystem.LastEntry(p));
+            return sb.ToString();
+        }
+
+        private void EnsureSelection(Player p)
+        {
+            if (_selectedId >= 0) return;
+            int last = DiarySystem.LastEntry(p);
+            if (last >= 0 && DiarySystem.IsRevealed(p, last))
+            {
+                _selectedId = last;
+            }
+            else
+            {
+                var revealed = DiarySystem.RevealedEntries(p);
+                if (revealed.Count > 0) _selectedId = revealed[0].Id;
+            }
+            if (_selectedId >= 0)
+                DiarySystem.Select(p, _selectedId); // 标已读 + 记上次位置
+        }
+
+        private void Rebuild()
+        {
+            RemoveAllChildren();
+
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+            EnsureSelection(p);
+
+            _narrow = Main.screenWidth < 1000;
+            int screenW = Main.screenWidth, screenH = Main.screenHeight;
+            int panelW = _narrow ? Math.Min(560, screenW - 40) : Math.Min(860, screenW - 80);
+            int panelH = _narrow ? Math.Min(480, screenH - 40) : Math.Min(560, screenH - 80);
+            const int titleH = 44;
+            const int navH = 44;
+
+            var panel = new UIPanel();
+            panel.Width.Set(panelW, 0f);
+            panel.Height.Set(panelH, 0f);
+            panel.HAlign = 0.5f;
+            panel.VAlign = 0.5f;
+            panel.SetPadding(0f);
+            panel.BackgroundColor = new Color(34, 42, 60) * 0.94f;
+            panel.BorderColor = new Color(90, 110, 150);
+            Append(panel);
+
+            // 标题栏
+            var titleBar = new UIPanel();
+            titleBar.Width.Set(panelW, 0f);
+            titleBar.Height.Set(titleH, 0f);
+            titleBar.SetPadding(0f);
+            titleBar.BackgroundColor = new Color(52, 64, 90);
+            titleBar.BorderColor = Color.Transparent;
+            panel.Append(titleBar);
+
+            var title = new UIText(DiaryStrings.PanelTitle, 1.05f);
+            title.Left.Set(16f, 0f);
+            title.Top.Set(10f, 0f);
+            title.TextOriginX = 0f;
+            titleBar.Append(title);
+
+            var closeBtn = new UITextPanel<string>(DiaryStrings.Close, 0.9f);
+            closeBtn.Width.Set(64f, 0f);
+            closeBtn.Height.Set(30f, 0f);
+            closeBtn.Left.Set(panelW - 76f, 0f);
+            closeBtn.Top.Set(7f, 0f);
+            closeBtn.SetPadding(4f);
+            closeBtn.OnLeftClick += (_, _) => DiaryUISystem.Close();
+            titleBar.Append(closeBtn);
+
+            // 内容区（标题栏下方；宽屏或窄屏正文时再预留导航栏高度）
+            int contentTop = titleH;
+            bool hasNav = !_narrow || !_showDirectory;
+            int contentH = panelH - titleH - (hasNav ? navH : 0);
+            const int dirW = 250;
+
+            if (!_narrow)
+            {
+                // 宽屏：左目录 + 右正文
+                BuildDirectory(panel, 0f, contentTop, dirW, contentH, p);
+                BuildBody(panel, dirW + 8f, contentTop, panelW - dirW - 8f, contentH, p);
+                BuildNav(panel, false, 0f, panelH - navH, panelW, navH, p);
+            }
+            else if (_showDirectory)
+            {
+                BuildDirectory(panel, 0f, contentTop, panelW, contentH, p);
+            }
+            else
+            {
+                BuildBody(panel, 0f, contentTop, panelW, contentH, p);
+                BuildNav(panel, true, 0f, panelH - navH, panelW, navH, p);
+            }
+
+            _lastSignature = Signature();
+        }
+
+        private void BuildDirectory(UIPanel parent, float left, float top, float width, float height, Player p)
+        {
+            var dirPanel = new UIPanel();
+            dirPanel.Left.Set(left, 0f);
+            dirPanel.Top.Set(top, 0f);
+            dirPanel.Width.Set(width, 0f);
+            dirPanel.Height.Set(height, 0f);
+            dirPanel.SetPadding(6f);
+            dirPanel.BackgroundColor = new Color(40, 50, 74);
+            dirPanel.BorderColor = new Color(70, 88, 122);
+            parent.Append(dirPanel);
+
+            var list = new UIList { ListPadding = 4f };
+            list.Width.Set(-18f, 1f);
+            list.Height.Set(0f, 1f);
+            var scroll = new UIScrollbar { HAlign = 1f };
+            scroll.Width.Set(16f, 0f);
+            scroll.Height.Set(0f, 1f);
+            list.SetScrollbar(scroll);
+            dirPanel.Append(list);
+            dirPanel.Append(scroll);
+
+            var revealed = DiarySystem.RevealedEntries(p);
+            foreach (var e in revealed)
+            {
+                bool unread = !DiarySystem.IsRead(p, e.Id);
+                bool selected = e.Id == _selectedId;
+                list.Add(new DiaryEntryElement(e.Id, e.Title, unread, selected, SelectEntry));
+            }
+            list.ViewPosition = 0f;
+        }
+
+        private void BuildBody(UIPanel parent, float left, float top, float width, float height, Player p)
+        {
+            var bodyPanel = new UIPanel();
+            bodyPanel.Left.Set(left, 0f);
+            bodyPanel.Top.Set(top, 0f);
+            bodyPanel.Width.Set(width, 0f);
+            bodyPanel.Height.Set(height, 0f);
+            bodyPanel.SetPadding(14f);
+            bodyPanel.BackgroundColor = new Color(244, 238, 218); // 纸色
+            bodyPanel.BorderColor = new Color(120, 104, 78);
+            parent.Append(bodyPanel);
+
+            var list = new UIList { ListPadding = 12f };
+            list.Width.Set(-18f, 1f);
+            list.Height.Set(0f, 1f);
+            var scroll = new UIScrollbar { HAlign = 1f };
+            scroll.Width.Set(16f, 0f);
+            scroll.Height.Set(0f, 1f);
+            list.SetScrollbar(scroll);
+            bodyPanel.Append(list);
+            bodyPanel.Append(scroll);
+
+            DiaryEntry? entry = FindEntry(_selectedId);
+            if (entry == null)
+            {
+                list.Add(new UIText(DiaryStrings.Locked, 0.9f));
+                return;
+            }
+
+            var heading = new UIText(entry.Heading, 1.05f) { TextColor = new Color(96, 66, 30), TextOriginX = 0f };
+            heading.Width.Set(0f, 1f);
+            heading.IsWrapped = true;
+            list.Add(heading);
+
+            foreach (var block in entry.Blocks)
+            {
+                var t = new UIText(block.Text, 0.9f)
+                {
+                    TextColor = block.IsNote ? new Color(150, 122, 84) : new Color(52, 44, 34),
+                    TextOriginX = 0f,
+                };
+                t.Width.Set(0f, 1f);
+                t.IsWrapped = true;
+                list.Add(t);
+            }
+            list.ViewPosition = 0f;
+        }
+
+        private void BuildNav(UIPanel parent, bool showBack, float left, float top, float width, float height, Player p)
+        {
+            var nav = new UIPanel();
+            nav.Left.Set(left, 0f);
+            nav.Top.Set(top, 0f);
+            nav.Width.Set(width, 0f);
+            nav.Height.Set(height, 0f);
+            nav.SetPadding(6f);
+            nav.BackgroundColor = new Color(46, 56, 82);
+            nav.BorderColor = Color.Transparent;
+            parent.Append(nav);
+
+            float x = 10f;
+            if (showBack)
+            {
+                var back = MakeNavButton(DiaryStrings.BackToDirectory, x, () => { _showDirectory = true; });
+                nav.Append(back);
+                x += 96f;
+            }
+            var prev = MakeNavButton(DiaryStrings.Prev, x, () => Step(p, -1));
+            nav.Append(prev);
+            x += 76f;
+            var next = MakeNavButton(DiaryStrings.Next, x, () => Step(p, 1));
+            nav.Append(next);
+        }
+
+        private UITextPanel<string> MakeNavButton(string text, float left, Action onClick)
+        {
+            var b = new UITextPanel<string>(text, 0.9f);
+            b.Left.Set(left, 0f);
+            b.Top.Set(6f, 0f);
+            b.Width.Set(66f, 0f);
+            b.Height.Set(30f, 0f);
+            b.SetPadding(4f);
+            b.OnLeftClick += (_, _) => onClick();
+            return b;
+        }
+
+        private void Step(Player p, int dir)
+        {
+            var revealed = DiarySystem.RevealedEntries(p);
+            int idx = revealed.FindIndex(e => e.Id == _selectedId);
+            if (idx < 0) return;
+            int ni = idx + dir;
+            if (ni < 0 || ni >= revealed.Count) return;
+            SelectEntry(revealed[ni].Id);
+        }
+
+        private void SelectEntry(int id)
+        {
+            var p = Main.LocalPlayer;
+            if (p == null || !p.active) return;
+            if (id == _selectedId)
+            {
+                if (_narrow) _showDirectory = false; // 窄屏：点中当前篇切到正文
+                return;
+            }
+            _selectedId = id;
+            _showDirectory = false;
+            DiarySystem.Select(p, id); // 标已读 + 记上次位置（联机发包）
+        }
+
+        private static DiaryEntry? FindEntry(int id)
+        {
+            foreach (var e in DiaryContent.Entries)
+                if (e.Id == id) return e;
+            return null;
+        }
+    }
+}

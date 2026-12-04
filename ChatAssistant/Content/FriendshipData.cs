@@ -22,7 +22,11 @@ namespace ChatAssistant.Content
         public int questType;                      // 委托类型：0=高级食物，1=任意食物
         public int questTarget;                    // 委托目标数量
         public int questProgress;                  // 已交付数量
+        public bool questCompletedEver;            // 是否曾完成过白米饭委托（日记「委托完成」篇门槛）
         public HashSet<int> milestones = new();    // 已触发的成长里程碑 id
+        public HashSet<int> diaryRevealed = new(); // 日记已公开篇目 id（一经公开不再收回）
+        public HashSet<int> diaryRead = new();     // 日记已读篇目 id
+        public int diaryLastEntry = -1;            // 上次阅读篇目 id（-1 = 尚未读过）
 
         public int Level => FriendshipSystem.LevelOf(friendship); // 四档均分 0-300
 
@@ -46,7 +50,11 @@ namespace ChatAssistant.Content
                 ["questType"] = questType,
                 ["questTarget"] = questTarget,
                 ["questProgress"] = questProgress,
+                ["questCompletedEver"] = questCompletedEver,
                 ["milestones"] = new List<int>(milestones),
+                ["diaryRevealed"] = new List<int>(diaryRevealed),
+                ["diaryRead"] = new List<int>(diaryRead),
+                ["diaryLastEntry"] = diaryLastEntry,
             };
         }
 
@@ -64,7 +72,11 @@ namespace ChatAssistant.Content
             d.questType = tag.TryGet("questType", out int qt) ? qt : 0;
             d.questTarget = tag.TryGet("questTarget", out int qtarget) ? qtarget : 0;
             d.questProgress = tag.TryGet("questProgress", out int qp) ? qp : 0;
+            d.questCompletedEver = tag.TryGet("questCompletedEver", out bool qce) ? qce : false;
             d.milestones = new HashSet<int>(tag.TryGet("milestones", out List<int> ms) ? ms : new List<int>());
+            d.diaryRevealed = new HashSet<int>(tag.TryGet("diaryRevealed", out List<int> dr) ? dr : new List<int>());
+            d.diaryRead = new HashSet<int>(tag.TryGet("diaryRead", out List<int> dd) ? dd : new List<int>());
+            d.diaryLastEntry = tag.TryGet("diaryLastEntry", out int dle) ? dle : -1;
             if (tag.TryGet("history", out List<TagCompound> hist))
                 foreach (var t in hist)
                     d.history.Add((t.GetString("r"), t.GetString("c")));
