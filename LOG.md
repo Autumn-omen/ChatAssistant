@@ -799,8 +799,12 @@ Codex 复核 `01da71f` 指出：`BuildBody` 用默认异步模式请求纹理并
 ### 验证
 - `dotnet build` 0 错误 0 警告。
 - `.tmod` 元数据（长度前缀字符串）解析得 `name=ChatAssistant`（13 字节）、`version=1.0.2`（5 字节），偏移 297。
-- 成品路径：`Documents/My Games/Terraria/tModLoader/Mods/ChatAssistant.tmod`。
+- 成品路径：`Documents/My Games/Terraria/tModLoader/Mods/ChatAssistant.tmod`；大小 25,197,162 字节、SHA-256 `098BC6F70C05EF340111D3FD96993E3159DA140103482119EF891916B7F1796B`（与 Codex 复核一致）。
 - 游戏内未测（本环境无游戏通道）；十篇日记/六图/ImmediateLoad 修复均已在 2026-12-04 验收，本轮无代码改动，仅发布物料与文档。
+
+### 修订（2026-12-05，Codex 复核后收尾）
+- 成品大小 25,197,166 → **25,197,162**（前者为上一轮构建旧值；当前实测与 Codex 一致）。
+- 1.0.1 公告两处标点恢复句号（「更换和清除。」「填入本机配置。」），与包内 `changelog.txt` 原文对齐；正式公告与 shared/mod 副本一致。
 
 ### 归档
 - 本轮只做本地提交与打包，未推送、未线上发布（等用户确认）。
