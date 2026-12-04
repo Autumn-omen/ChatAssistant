@@ -31,7 +31,7 @@ namespace ChatAssistant.Content
         public DiaryBlock(string text, bool isNote = false) { Text = text; IsNote = isNote; }
     }
 
-    // 日记配图：纹理资产路径（相对 mod 根、无命名空间与扩展名）+ 插在第几块正文之后（-1 = 标题后）。
+    // 日记配图：纹理资产路径（相对 mod 根、无命名空间与扩展名）+ 插在第几块正文之后（块序号从 0 起）。
     internal readonly struct DiaryImage
     {
         public readonly string Asset;

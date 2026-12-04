@@ -1,3 +1,4 @@
+using ReLogic.Content;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -476,7 +477,7 @@ namespace ChatAssistant.Content
                 foreach (var img in entry.Images)
                 {
                     if (img.AfterBlock != i) continue;
-                    list.Add(new DiaryImageElement(ModContent.Request<Texture2D>(img.Asset).Value, contentW));
+                    list.Add(new DiaryImageElement(ModContent.Request<Texture2D>(img.Asset, AssetRequestMode.ImmediateLoad).Value, contentW));
                 }
             }
             _pendingScroll = DiarySystem.GetScroll(p, _selectedId); // 恢复该篇上次滚动位置（Rebuild 末尾统一应用）
