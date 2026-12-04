@@ -426,12 +426,14 @@ namespace ChatAssistant.Content
             DiaryEntry? entry = FindEntry(_selectedId);
             if (entry == null)
             {
-                list.Add(new UIText(DiaryStrings.Locked, 0.9f));
+                list.Add(new UIText(DiaryStrings.Locked, 0.9f) { ShadowColor = Color.Transparent, TextOriginX = 0f });
                 _pendingScroll = -1f;
                 return;
             }
 
-            var heading = new UIText(entry.Heading, 1.05f) { TextColor = new Color(96, 66, 30), TextOriginX = 0f };
+            // 纸页文字单层绘字：去掉 UIText 默认的黑色阴影描边（DrawColorCodedStringShadow 1.5 间距是重边来源），
+            // 只保留一层清晰字形。标题深棕、正文深灰、补记棕灰。
+            var heading = new UIText(entry.Heading, 1.05f) { TextColor = new Color(90, 60, 30), ShadowColor = Color.Transparent, TextOriginX = 0f };
             heading.Width.Set(0f, 1f);
             heading.IsWrapped = true;
             list.Add(heading);
@@ -440,7 +442,8 @@ namespace ChatAssistant.Content
             {
                 var t = new UIText(block.Text, 0.9f)
                 {
-                    TextColor = block.IsNote ? new Color(150, 122, 84) : new Color(52, 44, 34),
+                    TextColor = block.IsNote ? new Color(112, 88, 62) : new Color(64, 60, 56),
+                    ShadowColor = Color.Transparent,
                     TextOriginX = 0f,
                 };
                 t.Width.Set(0f, 1f);
