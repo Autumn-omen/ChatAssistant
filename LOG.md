@@ -627,3 +627,24 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告，`.tmod` 打包成功
 - **游戏内待验**（本轮未做，需人眼/游戏内操作）：见 shared/mod 交接文件里的验收清单
+
+---
+
+## 2026-12-04 · 日记第一版修订（Codex 复核 5 项）—— 构建通过，待游戏内验证
+
+### 做了什么（逐项回应 Codex 复核）
+1. **旧档迁移**：`FriendshipData.Load` 里 `questCompletedEver` 缺键时按 `questNextDay > 0` 补开。核实 `questNextDay` 全部写入点：仅 `FriendshipSystem.TryGift` 完成分支写 `worldDay+rand(4,8)`（恒>0），故 >0 即证明至少完成过一次委托；未接（0）/进行中首次（0）/已完成待冷却（>0）三态正确。
+2. **首次阅读绑定 NPC 入口**：新增持久化 `diaryUnlocked`（角色×世界）。海边初遇篇条件改为 `diaryUnlocked`；`RefreshReveals(p, fromNpc)` 仅 fromNpc=true 时置位；J//diary 走 `OpenDiary(fromNpc:false)`，未解锁只提示「先和小鲸鱼聊聊」。进世界经 `EventRequestSync` 回带 `SendDiarySync` 同步日记状态，重进不丢。联机服务器权威校验。
+3. **UI 按有效视口布局**：新增 `DiaryUISystem.EffectiveViewport() = PlayerInput.OriginalScreenSize / Main.UIScale`（即 `UserInterface.GetDimensions()` 同款值），宽窄/面板尺寸都用它；签名加入视口尺寸，缩放或改窗即重建。
+4. **输入与物理**：删 `p.velocity = Vector2.Zero`。改 `Main.blockInput=true`（阻断移动/物品/背包切换，不碰速度→保留重力与击退）+ `p.mouseInterface=true` + `PlayerInput.LockVanillaMouseScroll`；`Close()` 里 `Main.blockInput=false` 恢复。
+5. **NPC 入口**：首按钮改开「日记/冒险指南」小菜单（`NpcMenuState`），保留第二按钮送礼；冒险指南恢复 NPC 内入口（不关对话，回复仍走对话框），`/guide` 保留。
+- **快捷键本地化修正**：`Keybind`→`Keybinds`（TML 约定 `Mods.<Mod>.Keybinds.<Name>.DisplayName`，反编译 `ModKeybind` 确认）。
+- **Properties/launchSettings.json**：非本功能交付范围（TML IDE 调试启动配置，误被 `git add -A` 卷入），已移出并 `.gitignore`。
+
+### 关键点
+- `Main.blockInput` 是专为 mod 阻断输入的公开标志（vanilla 不自设不自动复位）；它阻断 `Player.Update` 控制输入与 `DoUpdate_WhilePaused` 的背包/Esc 切换，但重力/击退照常。`ModSystem.UpdateUI` 在 `DoUpdate_WhilePaused` 里背包切换判定之后调用，故「开时置 true、关时置 false」能正确拦截 Esc 打开背包。
+- 有效视口 = `PlayerInput.OriginalScreenSize / Main.UIScale`（`UserInterface.GetDimensions()` 同款），窗口缩放与 UI 比例变化都会改变它。
+
+### 验证
+- `dotnet build` 0 错误 0 警告、`.tmod` 打包成功
+- **游戏内待验**（本轮未做）：旧档三态、三入口、窄屏/高 UI 比例/最长篇末行、跳跃坠落时开关、单机+联机指南回复可见，见 shared/mod 交接
