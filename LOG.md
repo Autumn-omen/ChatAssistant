@@ -648,3 +648,21 @@
 ### 验证
 - `dotnet build` 0 错误 0 警告、`.tmod` 打包成功
 - **游戏内待验**（本轮未做）：旧档三态、三入口、窄屏/高 UI 比例/最长篇末行、跳跃坠落时开关、单机+联机指南回复可见，见 shared/mod 交接
+
+---
+
+## 2026-12-04 · 日记第一版二次修订（Codex 二轮复核 3 项）—— 构建通过（C# 编译），待游戏内验证
+
+### 做了什么（逐项回应）
+1. **联机首次解锁加服务端判定**：新增 `DiarySystem.IsInteractingWithNpc(Player)`——① `player.talkNPC` 已在与小鲸鱼对话（talkNPC 经 NetMessage 40 同步到服务器）；② 兜底 vanilla 交互范围（`Player.tileRangeX/Y` 矩形与 NPC 相交）。`EventOpen` 的 `fromNpc` 改为 `arg==1 && IsInteractingWithNpc(player)`，单机/host 同样本地核实；`OpenDiary` 改为「先 `DiarySystem.Open` 请求再 `CloseNPCChatOrSign`」协调先后顺序。
+2. **恢复 J 键开关**：`Toggle()` = `IsOpen ? Close() : OpenDiary(false)`，不再重复建窗口。
+3. **篇内阅读位置**：`FriendshipData` 增 `Dictionary<int,float> diaryScroll`（篇目 id→0..1 滚动比例，角色×世界持久化 + 联机同步，新事件 EventScroll）；切篇/关闭时 `SaveScroll()` 折算比例保存；`Rebuild` 末尾 `Recalculate()` 二次布局后 `ApplyPendingScroll()` 按比例恢复。
+- **修正快捷键本地化键路径**：反编译确认 TML 把 hjson 文件前缀 `Mods.ChatAssistant` 自动补全，故正文应为 `Keybinds:{OpenDiary:{DisplayName}}`；上版多套了一层 `Mods.ChatAssistant`（会变 `Mods.ChatAssistant.Mods.ChatAssistant.Keybinds...`），已改。
+
+### 关键点
+- 服务端核实交互资格用 `player.talkNPC`（vanilla 会在玩家 talkNPC 变化时经 `NetMessage.SendData(40)` 同步到服务器）+ 交互范围兜底（防 talkNPC 同步时序 / 客户端伪造来源）。
+- `UIElement.Recalculate()` 会递归 `RecalculateChildren()`；`UIText.IsWrapped` 在 `Recalculate` 里先用上一帧宽度折行、再算新宽度，故需一次额外 `Recalculate()` 修掉一帧滞后——滚动恢复也依赖这次布局后的 `MaxViewSize`。
+
+### 验证
+- `dotnet build`：C# 编译 0 错误 0 警告、DLL 已产出；`.tmod` 打包**被运行中的 tModLoader 锁文件阻断**（TML003），关游戏后可打包
+- **游戏内待验**：双人独立授权、J 开关后输入恢复、三场景篇内位置恢复，见 shared/mod 交接
