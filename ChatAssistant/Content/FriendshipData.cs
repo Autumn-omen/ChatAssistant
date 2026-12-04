@@ -45,7 +45,14 @@ namespace ChatAssistant.Content
             var dict = new Dictionary<int, float>();
             if (tag.TryGet("diaryScroll", out List<TagCompound> list))
                 foreach (var t in list)
-                    dict[t.GetInt("id")] = t.GetFloat("f");
+                {
+                    int id = t.GetInt("id");
+                    float f = t.GetFloat("f");
+                    // 读取存档时过滤无效项：篇目 id 越界 / 比例非有限或越界
+                    if (id < 0 || id >= DiaryContent.Entries.Length) continue;
+                    if (!float.IsFinite(f) || f < 0f || f > 1f) continue;
+                    dict[id] = Math.Clamp(f, 0f, 1f);
+                }
             return dict;
         }
 

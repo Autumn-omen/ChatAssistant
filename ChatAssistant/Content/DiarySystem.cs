@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -58,6 +57,8 @@ namespace ChatAssistant.Content
         public static void RefreshReveals(Player p, bool fromNpc)
         {
             var data = ModContent.GetInstance<FriendshipWorld>().GetData(p.name);
+            // 尚未解锁且非经 NPC 对话（校验失败/未授权）→ 直接返回，保持全部篇目状态不变
+            if (!fromNpc && !data.diaryUnlocked) return;
             if (fromNpc) data.diaryUnlocked = true;
             foreach (var e in DiaryContent.Entries)
                 if (MeetsUnlock(data, e))
@@ -81,31 +82,13 @@ namespace ChatAssistant.Content
             return ModContent.GetInstance<FriendshipWorld>().GetData(p.name).diaryUnlocked;
         }
 
-        // 权威侧核实玩家是否确实在与有效小鲸鱼交互：
-        // ① 正在对话（talkNPC 已同步/本地设置）；② 兜底：vanilla 交互范围（tileRange 矩形）内有已入住小鲸鱼。
-        // 用于联机防客户端伪造来源标记，也兜底 talkNPC 同步时序（客户端先关对话再发包时仍能通过）。
+        // 权威侧核实玩家是否确实在与有效小鲸鱼交互：主依据是「当前正在与该 NPC 对话」（talkNPC 已同步/本地设置）。
+        // 距离不单独授予——vanilla 只在交互范围内才设置 talkNPC，超距会自动关闭对话，故对话状态已隐含距离。
         public static bool IsInteractingWithNpc(Player p)
         {
-            if (p.talkNPC >= 0 && p.talkNPC < Main.npc.Length)
-            {
-                var talking = Main.npc[p.talkNPC];
-                if (talking.active && talking.type == ModContent.NPCType<AssistantNPC>() && !talking.homeless)
-                    return true;
-            }
-
-            var reach = new Rectangle(
-                (int)(p.position.X + p.width / 2f - Player.tileRangeX * 16),
-                (int)(p.position.Y + p.height / 2f - Player.tileRangeY * 16),
-                Player.tileRangeX * 16 * 2,
-                Player.tileRangeY * 16 * 2);
-            for (int i = 0; i < Main.npc.Length; i++)
-            {
-                var npc = Main.npc[i];
-                if (!npc.active || npc.type != ModContent.NPCType<AssistantNPC>() || npc.homeless) continue;
-                if (reach.Intersects(new Rectangle((int)npc.position.X, (int)npc.position.Y, npc.width, npc.height)))
-                    return true;
-            }
-            return false;
+            if (p.talkNPC < 0 || p.talkNPC >= Main.npc.Length) return false;
+            var npc = Main.npc[p.talkNPC];
+            return npc.active && npc.type == ModContent.NPCType<AssistantNPC>() && !npc.homeless;
         }
 
         // 某篇的篇内滚动位置（0..1 比例），netMode 分支读写
@@ -118,15 +101,20 @@ namespace ChatAssistant.Content
 
         public static void SetScroll(Player p, int id, float fraction)
         {
+            if (!float.IsFinite(fraction)) return; // 非有限数值拒绝
             fraction = Math.Clamp(fraction, 0f, 1f);
             if (Main.netMode == NetmodeID.MultiplayerClient)
             {
-                p.GetModPlayer<FriendshipPlayer>().clientDiaryScroll[id] = fraction; // 乐观更新，服务器随后同步
+                var mp = p.GetModPlayer<FriendshipPlayer>();
+                if (!mp.clientDiaryRevealed.Contains(id)) return; // 仅已公开篇目
+                mp.clientDiaryScroll[id] = fraction; // 乐观更新，服务器随后同步
                 ChatAssistant.SendDiaryScroll(id, fraction);
             }
             else
             {
-                ModContent.GetInstance<FriendshipWorld>().GetData(p.name).diaryScroll[id] = fraction;
+                var data = ModContent.GetInstance<FriendshipWorld>().GetData(p.name);
+                if (!data.diaryRevealed.Contains(id)) return; // 仅已公开篇目
+                data.diaryScroll[id] = fraction;
             }
         }
 

@@ -236,6 +236,7 @@ namespace ChatAssistant.Content
         private string _lastSignature = "";
         private UIList? _bodyList;       // 当前正文列表（读取/恢复滚动）
         private UIScrollbar? _bodyScroll;
+        private int _bodyEntryId = -1;   // 当前正文列表实际展示的篇目 id（SaveScroll 按它保存，避免写到别的篇）
         private float _pendingScroll = -1f; // 待恢复的篇内滚动比例（-1 = 无）
 
         public void Prepare() => Rebuild();
@@ -285,6 +286,10 @@ namespace ChatAssistant.Content
 
         private void Rebuild()
         {
+            SaveScroll(); // 替换正文前捕获当前篇目与阅读位置（视口缩放/窄屏切目录等触发重建时不丢）
+            _bodyList = null;
+            _bodyScroll = null;
+            _pendingScroll = -1f;
             RemoveAllChildren();
 
             var p = Main.LocalPlayer;
@@ -416,6 +421,7 @@ namespace ChatAssistant.Content
             bodyPanel.Append(scroll);
             _bodyList = list;
             _bodyScroll = scroll;
+            _bodyEntryId = _selectedId;
 
             DiaryEntry? entry = FindEntry(_selectedId);
             if (entry == null)
@@ -507,16 +513,17 @@ namespace ChatAssistant.Content
             DiarySystem.Select(p, id); // 标已读 + 记上次位置（联机发包）
         }
 
-        // 把当前正文的滚动位置折算成 0..1 比例保存（按角色×世界，联机经服务器）
+        // 把当前正文的滚动位置折算成 0..1 比例保存（按角色×世界，联机经服务器）。
+        // 按 _bodyEntryId（正文实际展示的篇目）保存，避免切篇后把旧列表位置写到新篇。
         internal void SaveScroll()
         {
             var p = Main.LocalPlayer;
-            if (p == null || !p.active || _selectedId < 0) return;
+            if (p == null || !p.active || _bodyEntryId < 0) return;
             if (_bodyList == null || _bodyScroll == null) return;
 
             float maxScroll = _bodyScroll.MaxViewSize - _bodyScroll.ViewSize;
             float fraction = maxScroll > 1f ? Math.Clamp(_bodyList.ViewPosition / maxScroll, 0f, 1f) : 0f;
-            DiarySystem.SetScroll(p, _selectedId, fraction);
+            DiarySystem.SetScroll(p, _bodyEntryId, fraction);
         }
 
         // 布局稳定后恢复篇内滚动位置（Rebuild 末尾调用）
